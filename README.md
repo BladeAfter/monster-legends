@@ -1,24 +1,74 @@
-# Monster Legends
+# Mythic Origins
 
-monster legeds
+Jogo de criaturas e ilhas para o Telegram Mini App, com interface em português. O projeto inclui o código-fonte React e TypeScript, a renderização em Canvas 2.5D, as artes e os sons, o Worker de autenticação e jogo, o esquema Cloudflare D1 e os testes.
 
-This project was built with [Lovable](https://lovable.dev).
+## Jogar no computador
 
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/b28be382-6c47-4fef-a128-1a28d1a462f7).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Use Node.js 24 e npm. Execute na raiz do repositório.
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+npm ci
 npm run dev
 ```
+
+Abra [a ilha](http://127.0.0.1:4174/), [a incubadora](http://127.0.0.1:4174/?incubadora=1), [o mercado](http://127.0.0.1:4174/?mercado=1) ou [a arena do Vale](http://127.0.0.1:4174/?ilha=vale&arena=1). Reinicie o comando depois de editar o código.
+
+A prévia local funciona apenas em 127.0.0.1. Ela assina uma sessão de desenvolvimento com uma chave efêmera e grava o progresso em `preview.sqlite`, ignorado pelo Git. O Worker distribuído não inclui esse servidor local. Nenhum progresso de contas reais acompanha o repositório.
+
+## Compilação e validação
+
+- `npm run build` gera o cliente em `dist/public` e o servidor em `dist/worker.mjs`.
+- `npm test` verifica o TypeScript, compila, executa os testes de regras e de artes e chama o Worker com sessões assinadas de teste em SQLite temporário.
+- `app/` contém as telas e os controles. O motor, as regras e as animações ficam em `game/`, os arquivos visuais e os sons em `public/art/`.
+- `server/worker.ts` valida a assinatura e as transações. Os saldos, os ovos e as batalhas ficam no banco.
+
+## Configurar o bot de homologação
+
+1. Execute `npm run build`. Autentique o Wrangler na sua conta Cloudflare.
+2. Em uma instalação nova, crie o banco com `npx wrangler d1 create mythic-origins`. Em uma atualização, use o banco existente e faça uma cópia de segurança.
+3. Substitua o marcador de `database_id` em `wrangler.jsonc` pelo identificador do banco. Confira o nome e o vínculo `DB`.
+4. Aplique as tabelas e índices com `npx wrangler d1 execute mythic-origins --remote --file=schema.sql`.
+5. Guarde o segredo com `npx wrangler secret put TELEGRAM_BOT_TOKEN`. Nunca grave o token no código ou na pasta pública. Se o Worker já existe e o bot é o mesmo, mantenha o segredo.
+6. Publique com `npx wrangler deploy` e configure o endereço HTTPS como Mini App do bot de homologação. Somente uma sessão válida do Telegram acessa o jogo no Worker. Teste a autenticação no celular antes de liberar o acesso.
+
+O repositório não inclui uma rotina de publicação automática. Um push não configura o bot nem transfere os dados da prévia privada.
+
+## Jogabilidade
+
+A Ilha da Aurora começa com Bamboo e Pyro. Toque no retrato para visitar o Vale dos Ventos, uma área de teste com doze espécies e oito habitats. Dê zoom com dois dedos para ver as poses. Os recursos e a progressão das duas ilhas são independentes.
+
+O núcleo tem 40 × 40 células. Com os quatro setores e a remoção das 16 rochas, há 3.500 células úteis. A vila usa 446 para as estruturas mais 148 para caminhos. As animações em 2,5D usam sequências de quatro poses por idade e espécie e poses adicionais de voo para os dragões. A câmera e o jogo são renderizados em tempo real.
+
+## Atualização da ilha, santuário e arena
+
+Toque em uma construção para abrir o menu ilustrado. A melhoria compara o nível atual com o próximo. As torres aparecem no cenário depois da confirmação. Um toque em uma moeda coleta a produção, e um toque no morador abre os cuidados.
+
+Em Monstros, escolha Cruzar. Se for necessário, construa o Santuário da Origem. Escolha duas espécies alojadas diferentes, fora de expedições. É possível alimentar cada uma até o nível 6 sem sair do santuário. O cruzamento custa 60 de ouro, forma um ovo em 15 segundos e usa uma das quatro vagas da fila. Depois disso, escolha um ninho, toque em Incubar e, ao término, em Nascer. Escolha um habitat com espaço e elemento compatível. O resultado é sorteado no servidor pelas probabilidades apresentadas.
+
+A arena e as prévias de habilidades usam o atlas casts.webp, com 28 quadros. A apresentação da ação depende do tipo de golpe e do resultado calculado pelo servidor.
+
+## Manter o progresso de uma versão anterior
+
+Antes de publicar o novo Worker, faça backup e aplique schema.sql no mesmo D1. O script usa IF NOT EXISTS para criar as tabelas da arena e seus índices. Preserve o identificador do Worker, o banco, o vínculo DB e o segredo TELEGRAM_BOT_TOKEN. O teste verificar.mjs usa um banco descartável em memória.
+
+## Santuário de nascimento
+
+Toque na incubadora ou abra Monstros e Ovos. O atalho ?incubadora=1 abre a sala da ilha. Cada torre começa com um ninho e pode chegar a quatro. Os níveis 2, 3 e 4 custam 80, 160 e 240 de ouro. A ilha aceita quatro ovos no total, incluindo os que estão em formação. Cada aceleração custa uma gema e encerra só a etapa atual. Os ovos antigos mantêm os prazos e ocupam o primeiro ninho da sua torre.
+
+O nascimento grava o bebê na reserva de Monstros antes da animação. O jogador pode alojá-lo, abrir os cuidados ou sair. A ficha da criatura também permite atribuir um lar depois. O ícone de som controla os efeitos e a música da incubadora. A reprodução de áudio requer um toque no santuário.
+
+## Mercado
+
+Acesse pelo menu ou por ?mercado=1. O servidor define os preços dos 12 ovos. Os 18 pacotes usam apenas recursos do jogo. Uma gema vale 250 de ouro ou 100 de comida. Cinco essências compram uma gema. A oferta diária muda à meia-noite UTC e admite uma compra por ilha. O posicionamento de uma construção só consome ouro na confirmação.
+
+Para configurar pacotes, defina a variável de servidor MARKET_RATES como texto JSON. Cada família usa o prefixo coins, fruit ou jewels seguido do índice de 0 a 5. Use false para pausar uma oferta. Por exemplo, a configuração abaixo ajusta o primeiro pacote de ouro e desativa o primeiro pacote de comida.
+
+```json
+{"coins0":{"amount":250,"price":1},"fruit0":false}
+```
+
+## Arena
+
+Abra ?ilha=vale&arena=1 para formar um trio no Vale dos Ventos. Uma conta precisa de três criaturas alojadas e disponíveis. Registre a defesa a cada temporada. A arena é assíncrona e só oferece adversários inscritos no mesmo território e mês UTC. O servidor normaliza os trios para o nível 6 e controla o combate. O intervalo de revanche é de 15 minutos. A classificação exibe os 100 primeiros, com seis divisões. Ao disputar três ataques no mês, o jogador pode resgatar um brasão e essência na temporada seguinte.
+
+Para homologar o PvP no Telegram, use duas contas autorizadas no mesmo bot, com defesas registradas na mesma ilha. As contas privadas da prévia ficam separadas do bot.

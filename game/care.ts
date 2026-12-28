@@ -1,0 +1,453 @@
+import { spell } from './spells'
+import { isDragon, winged, flightKey, poseKey } from './motion'
+import { rig } from './rig'
+import { stage, sprite, colors, elements } from './lore'
+import type { Pos } from './island'
+const cache = new Map<string, HTMLImageElement>()
+export const ready = (a: HTMLImageElement) => a.complete && a.naturalWidth > 0 && a.naturalHeight > 0
+export async function prepare(k: string) {
+  const a = img(k)
+  try {
+    await a.decode()
+  } catch {
+    if (ready(a)) return
+    if (cache.get(k) === a) cache.delete(k)
+    const retry = img(k)
+    try {
+      await retry.decode()
+    } catch {
+      if (!ready(retry)) throw Error('Não foi possível carregar a arte da ilha. Confira sua conexão.')
+    }
+  }
+}
+export function img(k: string) {
+  if (!cache.has(k)) {
+    const x = new Image()
+    x.decoding = 'async'
+    // A dropped mobile request for a new pose or building must not poison the cache.
+    x.onerror = () => {
+      window.setTimeout(() => {
+        if (cache.get(k) === x && !ready(x)) cache.delete(k)
+      }, 3000)
+    }
+    x.src = '/art/' + k + '.webp'
+    cache.set(k, x)
+  }
+  return cache.get(k)!
+}
+let audio: AudioContext | undefined
+const clips: Record<string, AudioBuffer> = {}
+let lootWait = 0
+export function sound(k = '', rate = 1) {
+  if (!window.AudioContext) return
+  if (!audio) {
+    audio = new AudioContext()
+    for (const id of ['bite', 'magic', 'coo', 'growl', 'loot', 'strike'])
+      fetch('/art/' + id + '.mp3')
+        .then((r) => r.arrayBuffer())
+        .then((v) => audio!.decodeAudioData(v))
+        .then((b) => {
+          clips[id] = b
+          if (id === 'loot' && performance.now() < lootWait) sound(id)
+        })
+        .catch(() => {})
+  }
+  if (audio.state === 'suspended') void audio.resume()
+  if (k === 'loot' && !clips[k]) lootWait = performance.now() + 1400
+  if (clips[k]) {
+    const n = audio.createBufferSource(),
+      gain = audio.createGain()
+    n.buffer = clips[k]
+    n.playbackRate.value = rate
+    gain.gain.value = 0.4
+    n.connect(gain)
+    gain.connect(audio.destination)
+    n.start()
+  }
+}
+export const rand = (i: number) => Math.abs(Math.sin(i * 375.7) * 981.3) % 1
+const clamp = (x: number) => Math.min(1, Math.max(0, x))
+export function fit(el: HTMLCanvasElement, g: CanvasRenderingContext2D, quality = 1) {
+  const w = el.clientWidth,
+    h = el.clientHeight,
+    r = Math.min(2, devicePixelRatio, Math.sqrt(2600000 / (w * h))) * quality
+  if (el.width !== Math.round(w * r) || el.height !== Math.round(h * r)) {
+    el.width = Math.round(w * r)
+    el.height = Math.round(h * r)
+  }
+  g.setTransform(r, 0, 0, r, 0, 0)
+  return { w, h }
+}
+export function glow(g: CanvasRenderingContext2D, x: number, y: number, r: number, c: string) {
+  if (!r) return
+  const b = g.createRadialGradient(x, y, 0, x, y, r)
+  b.addColorStop(0, c)
+  b.addColorStop(1, c.slice(0, 7) + '00')
+  g.fillStyle = b
+  g.fillRect(x - r, y - r, r * 2, r * 2)
+}
+export function shadow(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  g.save()
+  g.translate(x, y)
+  g.scale(1, 0.16)
+  glow(g, 0, 0, r, '#161223ef')
+  glow(g, r * 0.14, 0, r * 0.72, '#0e100ce3')
+  g.restore()
+}
+export class CareWorld {
+  when = 0
+  mode = ''
+  skill = 0
+  level: number
+  next: number
+  drag?: Pos
+  from?: Pos
+  mouth = { x: 0, y: 0 }
+  mute = false
+  dispose: () => void
+  constructor(el: HTMLCanvasElement, id: number, level: number, env: number) {
+    this.level = this.next = level
+    this.species = id
+    const g = el.getContext('2d', { alpha: false })!,
+      bg = img('world' + env),
+      food = img('u1'),
+      col = colors[env],
+      tint = [1, 3, 5].map((i) => parseInt(col.slice(i, i + 2), 16) / 255)
+    const model = rig(Math.min(850, Math.floor(innerHeight * devicePixelRatio)))
+    const pose = (l: number, j: number) =>
+      img(id < 2 ? 'pose' + id + '-' + (stage(l) * 3 + j) : sprite(id, l))
+    pose(level, 0)
+    pose(level, 1)
+    pose(level, 2)
+    let frame = 0,
+      last = 0,
+      quality = 1,
+      n = 0,
+      duration = 0,
+      prev = 0
+    const start = performance.now()
+    const render = (ms: number) => {
+      frame = requestAnimationFrame(render)
+      if (document.hidden || ms - last < (quality < 1 ? 31 : 15)) return
+      if (last && n < 65) {
+        duration += ms - last
+        if (++n === 65 && duration / n > 29) quality = 0.74
+      }
+      last = ms
+      const { w, h } = fit(el, g, quality)
+      if (!w || !h) return
+      const t = (ms - start) / 1000,
+        dt = (ms - this.when) / 1000,
+        feed = this.mode === 'feed' && dt < 1.23
+      const ev = this.mode === 'feed' && stage(this.level) !== stage(this.next) ? Math.max(0, dt - 0.93) : 0
+      const skill = this.mode === 'skill' && dt < 1.5,
+        touch = this.mode === 'touch' && dt < 1.25
+      const energy = ev > 0 ? Math.sin(Math.PI * clamp(ev / 3)) : skill ? Math.sin((dt / 1.5) * Math.PI) : 0
+      if (prev > dt) prev = 0
+      if (feed && dt > 0.45 && prev <= 0.45 && !this.mute) sound('bite', 1 + 0.015 * id)
+      if (ev > 1.43 && prev < 2.36 && !this.mute) {
+        sound('magic')
+        sound(id === 0 ? 'coo' : 'growl', 0.77)
+      }
+      prev = dt
+      const lv = ev >= 1.43 ? this.next : this.level,
+        j = stage(lv)
+      const x = w * 0.5,
+        y = h * 0.65
+      const k =
+        Math.max(w / (bg.naturalWidth || 1), h / (bg.naturalHeight || 1)) *
+        (1.05 + 0.035 * Math.cos(Math.min(t * 2.4, Math.PI)) + 0.1 * energy)
+      g.fillStyle = '#281e24'
+      g.fillRect(0, 0, w, h)
+      if (bg.naturalWidth)
+        g.drawImage(
+          bg,
+          (w - bg.naturalWidth * k) * 0.5 + Math.sin(t * 0.45) * w * 0.006,
+          (h - bg.naturalHeight * k) * 0.6,
+          bg.naturalWidth * k,
+          bg.naturalHeight * k,
+        )
+      if (ev) {
+        g.fillStyle = 'rgba(7,4,18,' + energy * 0.72 + ')'
+        g.fillRect(0, 0, w, h)
+      }
+      glow(g, x, y - h * 0.2, h * 0.46, col + (energy > 0.34 ? 'cb' : '42'))
+      if (env === 0 || env === 6) {
+        g.fillStyle = '#fffad315'
+        for (let i = 0; i < 4; i++) {
+          const u = w * (0.18 + i * 0.09 + Math.sin(t * 0.45) * 0.04)
+          g.beginPath()
+          g.moveTo(u, 0)
+          g.lineTo(u + w * 0.023, 0)
+          g.lineTo(u + w * 0.54, h * 0.8)
+          g.lineTo(u + w * 0.44, h * 0.8)
+          g.fill()
+        }
+      }
+      if (env === 1) {
+        glow(g, w * 0.86, h * 0.2, h * 0.22, '#ff6c0040')
+        glow(g, w * 0.2, h * 0.55, h * 0.24, '#ff8d003d')
+        for (let i = 0; i < 17; i++) {
+          const u = (t * 0.8 + rand(i)) % 1
+          g.fillStyle = 'rgba(255,188,54,' + Math.pow(Math.max(0, Math.cos(t * 1.5)), 6) * (1 - u) + ')'
+          g.fillRect(w * (0.87 + Math.sin(i) * u * 0.15), h * (0.215 - u * (1 - u) * 0.53), 2, 3)
+        }
+      }
+      if ([5, 2, 9].includes(env))
+        for (let i = 0; i < 4; i++) {
+          g.save()
+          g.translate((((0.1 * t + 0.45 * i) % 1.6) - 0.24) * w, h * (0.54 + 0.08 * i))
+          g.scale(1, 0.14)
+          glow(g, 0, 0, w * 0.64, '#d5faff77')
+          g.restore()
+        }
+      const motes = (front: boolean) => {
+        g.save()
+        for (let i = 0; i < (front ? 14 : 45) * quality; i++) {
+          const a = i + (front ? 164 : 31),
+            u = (rand(a + 91) + t * (0.03 + rand(a) * 0.1) * (env === 1 ? 1.7 : 1)) % 1
+          const px = rand(a + 31) * w + Math.sin(t + a) * w * 0.06,
+            py = h * ([1, 2, 10, 8].includes(env) ? 1 - u : u),
+            r = 0.85 + rand(a + 8) * 2
+          g.globalAlpha = Math.sin(u * Math.PI) * 0.88
+          g.fillStyle =
+            env === 1
+              ? i % 3
+                ? '#ffb637'
+                : '#fff7ad'
+              : env === 0
+                ? i % 4
+                  ? '#c1ff73'
+                  : '#ffb139'
+                : i % 3
+                  ? col
+                  : 'white'
+          g.beginPath()
+          if (env === 0 && i % 4 === 0) {
+            for (const q of [-1, 1]) {
+              g.moveTo(px, py)
+              g.ellipse(
+                px + r * q * 1.32,
+                py,
+                r * (0.4 + Math.abs(Math.sin(11 * t))),
+                r * 2,
+                q * 0.68,
+                0,
+                7,
+              )
+            }
+          } else
+            g.ellipse(
+              px,
+              py,
+              r * (env === 0 ? 2 : 1),
+              r * (env === 1 ? 2 : env === 0 ? 0.55 : 1),
+              env === 1 ? Math.sin(t + a) * 0.29 : t + a,
+              0,
+              7,
+            )
+          g.fill()
+        }
+        g.restore()
+      }
+      motes(false)
+      const blink = t % 4.6 > 4.42 || t % 12.6 > 11.7
+      const index = feed
+        ? dt < 0.26
+          ? 0
+          : dt < 0.64
+            ? 1
+            : 2
+        : skill || (ev > 1.43 && ev < 2.25)
+          ? 1
+          : touch || blink
+            ? 2
+            : 0
+      const base = pose(lv, 0)
+      const dr = winged(id)
+      const period = (t + 5.2) % 10.4
+      const flying = dr && !feed && !ev && !this.drag && (touch || skill || period < 2.25)
+      const flyTime = touch ? dt / 1.25 : skill ? dt / 1.5 : period / 2.25
+      const lift = flying ? Math.sin(Math.PI * flyTime) : 0
+      const cycle = flyTime * 3.25
+      const walking = period > 7.1 && period < 9.45 && !feed && !ev && !this.drag && !touch && !skill
+      const step = (period - 7.1) / 2.35
+      const pic = flying
+        ? img(flightKey(id, lv, cycle))
+        : walking
+          ? img(poseKey(id, lv, step * 3))
+          : pose(lv, index)
+      if (t < 2)
+        for (let k = 0; k < 4; k++) {
+          if (isDragon(id)) img('fly' + id + '-' + (j * 4 + k))
+          img('walk' + id + '-' + (j * 4 + k))
+        }
+      if (base.complete && base.naturalWidth) {
+        const ratio = base.naturalWidth / base.naturalHeight
+        const H =
+          Math.max(h * 0.454, Math.min(h * (0.465 + 0.024 * j), (w * 0.95) / ratio)) * (1 + 0.085 * energy)
+        const W = Math.min(H * ratio, w * 0.89) * (1 + 0.02 * energy)
+        const bite = feed ? Math.sin(Math.PI * clamp(dt / 0.73)) : 0
+        const cx =
+            x +
+            W * 0.026 * bite +
+            W * 0.045 * (1 - clamp(t * 1.8)) +
+            (walking ? 0.026 * W * Math.sin(6.283 * step) : 0),
+          cy =
+            y -
+            (flying
+              ? lift * h * (0.062 + 0.008 * Math.sin(cycle * 6.283))
+              : walking
+                ? 0.008 * h * Math.abs(Math.sin(step * 6 * Math.PI))
+                : touch
+                  ? Math.abs(Math.sin(dt * 6)) * Math.max(0, 1 - dt) * h * 0.09
+                  : 0)
+        this.mouth = {
+          x: cx + W * (id === 0 ? 0.27 : 0.37),
+          y: cy - H * (id === 1 ? [0.45, 0.64, 0.73][j] : id === 0 ? [0.44, 0.6, 0.65][j] : 0.53),
+        }
+        g.save()
+        g.globalAlpha = 1 - 0.48 * lift
+        shadow(g, x, y - 2, W * (0.51 - 0.12 * lift))
+        g.restore()
+        if (flying)
+          for (let i = 0; i < 17; i++) {
+            const q = (t * 1.35 + i * 0.14) % 1
+            glow(g, cx + W * (rand(i) - 0.5), y - q * H * 0.39, 5 + q * 7, col + '93')
+          }
+        const look = this.drag
+          ? Math.max(-1, Math.min(1, ((this.drag.x - cx) / W) * 3))
+          : feed
+            ? 1
+            : Math.sin(t * 2)
+        const nod =
+            0.072 * lift * Math.sin(cycle * 6.28) +
+            0.14 * bite +
+            (touch ? 0.15 * Math.sin(dt * 10) : skill ? -0.11 : blink ? 0.054 : 0) +
+            0.039 * look,
+          eye =
+            id === 0
+              ? [0.64, 0.37]
+              : [
+                  [0.7, 0.45],
+                  [0.8, 0.29],
+                  [0.84, 0.213],
+                ][j]
+        const art = pic.complete && pic.naturalWidth ? pic : base
+        const mesh = model?.draw(art, t, nod, eye, look, [1, 2, 9, 10].includes(id), tint)
+        g.save()
+        g.globalAlpha = clamp(t * 4)
+        g.translate(cx, cy)
+        if (flying) g.rotate(0.032 * Math.sin(cycle * 6.283) * lift)
+        if (mesh) g.drawImage(mesh, -W / 0.86 / 2, -H * (1 + 0.07 / 0.86), W / 0.86, H / 0.86)
+        else {
+          g.rotate(nod * 0.32)
+          g.scale(1, 1 + 0.014 * Math.sin(t * 2.55))
+          g.drawImage(art, -W / 2, -H, W, H)
+        }
+        g.restore()
+        if (this.drag || (feed && dt < 0.6)) {
+          const q = clamp(dt / 0.6),
+            r = 0.22 * W * (this.drag ? 1 : 1 - q ** 5)
+          const fx = this.drag?.x ?? (this.from?.x ?? x) * (1 - q) + this.mouth.x * q,
+            fy =
+              this.drag?.y ??
+              (this.from?.y ?? h * 0.78) * (1 - q) + this.mouth.y * q - Math.sin(q * Math.PI) * h * 0.14
+          glow(g, fx, fy, r, '#ffd9709a')
+          if (food.naturalWidth) g.drawImage(food, fx - r / 2, fy - r / 2, r, r)
+        }
+        if (skill) {
+          const dest =
+            this.skill === 2
+              ? { x: cx, y: y - H * 0.4 }
+              : {
+                  x: this.mouth.x > w * 0.5 ? w * 0.8 : w * 0.2,
+                  y: Math.max(h * 0.21, this.mouth.y - H * 0.31),
+                }
+          spell(
+            g,
+            img('casts'),
+            elements[id][0],
+            this.skill === 3 ? 2 : this.skill === 2 ? 3 : this.skill,
+            this.mouth,
+            dest,
+            Math.min(w * 0.34, h * 0.23),
+            dt / 1.5,
+          )
+        }
+        if ((!skill && energy > 0.005) || touch || (feed && dt > 0.5)) {
+          g.save()
+          const speed = ev ? ev / 3 : feed ? (dt - 0.5) / 0.75 : dt / 1.5
+          g.globalCompositeOperation = 'lighter'
+          for (let i = 0; i < (energy ? 61 : 27) * quality; i++) {
+            const u = (speed * 1.29 + rand(i) * 0.5) % 1,
+              a = i * 2.4 + speed * 6
+            const px = x + Math.sin(a) * W * (0.2 + 0.49 * u),
+              py = y - u * h * 0.59
+            g.globalAlpha = Math.sin(u * Math.PI)
+            glow(g, px, py, 15 * (0.45 + rand(i + 40)), col + 'd9')
+            if (ev && i % 5 === 0) {
+              g.save()
+              g.globalCompositeOperation = 'source-over'
+              g.translate(px, py)
+              g.rotate(a)
+              g.fillStyle = env === 1 ? '#552927' : col
+              g.strokeStyle = col
+              g.beginPath()
+              g.moveTo(-7, -3)
+              g.lineTo(4, -6)
+              g.lineTo(7, 3)
+              g.lineTo(-4, 5)
+              g.closePath()
+              g.fill()
+              g.stroke()
+              g.restore()
+            }
+          }
+          g.globalAlpha = energy * 0.55
+          g.strokeStyle = col
+          for (let i = 0; i < 3; i++) {
+            g.lineWidth = i + 2
+            g.beginPath()
+            g.ellipse(
+              x,
+              y - h * (0.02 + i * 0.11 * energy),
+              W * (0.32 + i * 0.1) * energy,
+              h * 0.05 * energy,
+              0.24 * Math.sin(t * 2 + i),
+              t * 6 + i,
+              t * 6 + i + 5,
+            )
+            g.stroke()
+          }
+          g.restore()
+        }
+      }
+      motes(true)
+      if (ev) {
+        g.fillStyle = 'rgba(255,250,222,' + Math.exp(-(((ev - 1.43) * 7) ** 2)) + ')'
+        g.fillRect(0, 0, w, h)
+      }
+    }
+    frame = requestAnimationFrame(render)
+    this.dispose = () => {
+      cancelAnimationFrame(frame)
+      model?.dispose()
+    }
+  }
+  react(mode: string, k = 0) {
+    this.when = performance.now()
+    this.mode = mode
+    this.skill = k
+    if (mode === 'feed') this.next = k
+    else if (!this.mute)
+      sound(
+        mode === 'skill' ? (k === 2 ? 'magic' : 'strike') : this.id === 0 ? 'coo' : 'growl',
+        1 + this.id * 0.025,
+      )
+  }
+  get id() {
+    return this.species
+  }
+  species = 0
+}
