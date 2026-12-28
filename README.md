@@ -37,7 +37,7 @@ O repositório não inclui uma rotina de publicação automática. Um push não 
 
 A Ilha da Aurora começa com Bamboo e Pyro. Toque no retrato para visitar o Vale dos Ventos, uma área de teste com doze espécies e oito habitats. Dê zoom com dois dedos para ver as poses. Os recursos e a progressão das duas ilhas são independentes.
 
-O núcleo tem 40 × 40 células. Com os quatro setores e a remoção das 16 rochas, há 3.500 células úteis. A vila usa 446 para as estruturas mais 148 para caminhos. As animações em 2,5D usam sequências de quatro poses por idade e espécie e poses adicionais de voo para os dragões. A câmera e o jogo são renderizados em tempo real.
+O núcleo tem 40 × 40 células. Com os quatro setores e a remoção das 16 rochas, há 3.500 células úteis. A vila usa 446 para as estruturas mais 148 para caminhos. Os habitats usam animação esquelética 2,5D com 36 configurações de articulações. A passada acompanha a distância percorrida. Só os alados se afastam do solo. A câmera e o jogo são renderizados em tempo real.
 
 ## Atualização da ilha, santuário e arena
 

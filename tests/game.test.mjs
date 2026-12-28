@@ -232,15 +232,38 @@ test('Pyro e Aquaris têm caminhada, decolagem, voo e pouso nas três idades', (
 
 import { roam, winged } from '../game/motion.ts'
 import { names } from '../game/lore.ts'
-test('poses reais, pausas e saltos nas 36 combinações de idade e espécie', () => {
+import { skeleton } from '../game/anatomy.ts'
+test('passos articulados, pausas e voo nas 36 combinações de idade e espécie', () => {
   for (let id = 0; id < names.length; id++)
     for (const l of [1, 3, 6]) {
       const poses = new Set(),
         cycle = Array.from({ length: 1600 }, (_, j) => roam(id, l, 6, 0, 1, j / 30, 8))
       for (const a of cycle) poses.add(a.pose)
-      assert.ok([...poses].filter((k) => k.startsWith('walk')).length >= 4 || id === 9)
+      const model = skeleton(id, l)
+      assert.ok(model.head.length >= 8 && model.legs.length >= 2)
+      const walk = cycle.filter((p) => p.walk > 0.99 && !p.flight)
+      assert.ok(walk.length > 100)
+      assert.ok(walk.every((p) => p.jump === 0))
+      assert.ok(cycle.every((p) => p.flight || p.jump === 0))
+      assert.ok(cycle.some((p) => p.sniff > 0.9))
+      assert.ok(cycle.some((p) => p.turning > 0.9))
+      assert.ok(Math.max(...cycle.map((p) => p.x)) - Math.min(...cycle.map((p) => p.x)) > 100)
+      for (const [index, , , , , left, right] of model.legs) {
+        assert.ok(left < right)
+        assert.ok(walk.some((p) => p.paws[index].lift > 0.03))
+        assert.ok(walk.some((p) => p.paws[index].planted && !p.paws[index].lift))
+      }
+      assert.ok(walk.every((p) => p.paws[2].planted || p.paws[3].planted))
+      assert.equal(
+        cycle.some((p) => p.jump > 0),
+        winged(id),
+      )
+      if (id === 1 || id === 2 || id === 9) assert.equal(poses.size, 5)
+      const still = roam(id, l, 6, 0, 1, 500, 1, true)
+      assert.deepEqual(still, roam(id, l, 6, 0, 1, 800, 1, true))
+      assert.ok(!still.jump && !still.walk && !still.flight && !still.blink)
       for (const k of poses) assert.ok(existsSync('public/art/' + k + '.webp'), k)
-      for (const k of ['blink', 'active', 'jump', 'sleep', 'play'])
+      for (const k of ['blink', 'active', 'sleep', 'play'])
         assert.ok(
           cycle.some((a) => a[k]),
           names[id] + ': ' + k,
@@ -326,4 +349,25 @@ test('a vila de teste tem 12 moradores compatíveis e fica separada da ilha inic
     assert.ok(elements[pet.species].includes(v.buildings.find((b) => b.id === pet.home).element))
   for (const b of v.buildings) assert.ok(v.animals.filter((p) => p.home === b.id).length <= 3)
   assert.equal(grid(v).filter((c) => c.state === 1).length, 594)
+})
+
+test('patas apoiadas ficam no mesmo ponto durante o avanço em ambas as direções', () => {
+  for (let id = 0; id < 12; id++)
+    for (const level of [1, 3, 6]) {
+      let previous
+      const direction = new Set()
+      for (let j = 0; j < 2400; j++) {
+        const p = roam(id, level, 6, 0, 1, j / 60, 0)
+        if (previous && p.walk === 1 && previous.walk === 1) {
+          for (const k of [0, 1, 2, 3]) {
+            if (!p.paws[k].planted || !previous.paws[k].planted) continue
+            const contact = (r) => r.x + r.face * r.sz * r.paws[k].x
+            assert.ok(Math.abs(contact(p) - contact(previous)) < 1e-5, names[id])
+            direction.add(p.face)
+          }
+        }
+        previous = p
+      }
+      assert.equal(direction.size, 2)
+    }
 })
