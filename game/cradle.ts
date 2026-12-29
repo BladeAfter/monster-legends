@@ -356,7 +356,7 @@ export function drawHall(canvas: HTMLCanvasElement, state: () => Stage) {
     if (document.hidden || ms - last < (m.still ? 80 : 30)) return
     last = ms
     const { w, h } = fit(canvas, g),
-      t = ms / 1000,
+      t = m.still ? 0 : ms / 1000,
       points = places(w, h)
     if (!w || !h) return
     g.clearRect(0, 0, w, h)

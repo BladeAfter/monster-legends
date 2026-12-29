@@ -16,6 +16,7 @@ import {
   tier,
   colors,
   effect,
+  ultimate,
   explain,
 } from '../game/lore'
 import { label, room, type Island, type Pet } from '../game/island'
@@ -147,12 +148,7 @@ export function Care({
   function drag(ev: PointerEvent) {
     const w = ref.current,
       t = point(ev)
-    if (
-      w &&
-      held.current &&
-      !lock.current &&
-      Math.hypot(t.x - origin.current.x, t.y - origin.current.y) > 17
-    )
+    if (w && held.current && !lock.current && Math.hypot(t.x - origin.current.x, t.y - origin.current.y) > 17)
       w.drag = t
   }
   function release(cancel = false) {
@@ -160,8 +156,7 @@ export function Care({
     if (!w) return
     const r = w.drag,
       ok =
-        !r ||
-        Math.hypot(r.x - w.mouth.x, r.y - w.mouth.y) < Math.max(75, canvas.current!.clientHeight * 0.15)
+        !r || Math.hypot(r.x - w.mouth.x, r.y - w.mouth.y) < Math.max(75, canvas.current!.clientHeight * 0.15)
     if (r) w.from = ok && !cancel ? r : undefined
     w.drag = undefined
     const run = held.current && ok && !cancel
@@ -173,7 +168,7 @@ export function Care({
     'Golpe direto com 100% do ataque.',
     '128% de potência. ' + explain[effect[id]],
     'Passiva. Abaixo de 35% de vida, o dano aumenta 17%.',
-    '195% de potência. ' + explain[effect[id]],
+    '195% de potência. ' + explain[ultimate[id]],
   ]
   const icons = ['k9', id < 2 ? (id ? 'k10' : 'k12') : 'r' + e, 'k8', id < 2 ? (id ? 'k11' : 'k13') : 'j2']
   const changes = (diff: number[]) => (
@@ -220,7 +215,13 @@ export function Care({
               <span key={v}>{art('r' + v, 27)}</span>
             ))}
             {el[e]}{' '}
-            <b style={{ color: ['#b9f9bf', '#6efafe', '#c3cdff', '#ffabed', '#ffe48e'][tier[id]] }}>
+            <b
+              style={{
+                color: ['#b9f9bf', '#6efafe', '#c3cdff', '#ffabed', '#ffe48e', '#ffb19e', '#b6fcff'][
+                  tier[id]
+                ],
+              }}
+            >
               {rarities[tier[id]]}
             </b>
           </div>
@@ -339,9 +340,7 @@ export function Care({
                     <i
                       style={{
                         width:
-                          l === 30 || anim === 'gain'
-                            ? '100%'
-                            : (display.xp / (display.xp + 10)) * 100 + '%',
+                          l === 30 || anim === 'gain' ? '100%' : (display.xp / (display.xp + 10)) * 100 + '%',
                       }}
                     />
                   </div>

@@ -7,6 +7,7 @@ interface Env {
   DB: D1Database
   ASSETS: Fetcher
   TELEGRAM_BOT_TOKEN: string
+  ENABLE_TEST_ISLAND?: string
   MARKET_RATES?: string
 }
 function send(data: object, status = 200) {
@@ -23,6 +24,8 @@ async function handle(req: Request, env: Env) {
   if (!db) return send({ error: 'Banco indisponível.' }, 503)
   const slot = new URL(req.url).searchParams.get('id')
   if (!slot || !['aurora', 'vale'].includes(slot)) return send({ error: 'Ilha inválida.' }, 400)
+  if (slot === 'vale' && env.ENABLE_TEST_ISLAND !== 'true')
+    return send({ error: 'Território indisponível.' }, 403)
   const get = () =>
     db
       .prepare('SELECT data,version FROM islands WHERE owner=? AND island=?')
@@ -65,7 +68,18 @@ async function handle(req: Request, env: Env) {
   if (req.method === 'GET') {
     if (new URL(req.url).searchParams.has('league'))
       return send({ board: await board(db, user, slot, Date.now()) })
-    return send({ state: s, catalog: configurePacks(env.MARKET_RATES) })
+    // Only use the signed initData already authenticated above. Never persist its contents.
+    const identity = raw && user.startsWith('tg:') ? JSON.parse(new URLSearchParams(raw).get('user')!) : null
+    const player = identity
+      ? {
+          name: String(identity.first_name || identity.username || 'Guardião').slice(0, 40),
+          photo:
+            typeof identity.photo_url === 'string' && identity.photo_url.startsWith('https://')
+              ? identity.photo_url
+              : undefined,
+        }
+      : undefined
+    return send({ player, state: s, catalog: configurePacks(env.MARKET_RATES) })
   }
   if (!req.headers.get('content-type')?.startsWith('application/json'))
     return send({ error: 'Formato inválido.' }, 415)
@@ -82,6 +96,16 @@ async function handle(req: Request, env: Env) {
     if (body.action.id !== quote(pack))
       return send({ error: 'Oferta atualizada. Confira o preço.', catalog }, 409)
   }
+  if (
+    body.action.op === 'profile' &&
+    body.action.index === -1 &&
+    !(
+      raw &&
+      user.startsWith('tg:') &&
+      String(JSON.parse(new URLSearchParams(raw).get('user')!).photo_url).startsWith('https://')
+    )
+  )
+    throw new Rule('Foto do Telegram indisponível.')
   const now = Date.now()
   const league = handlesDuel(s, body.action.op) ? await planLeague(db, user, slot, s, body.action, now) : null
   const n = league?.state ?? apply(s, body.action, now, undefined, catalog)
@@ -105,7 +129,7 @@ async function route(req: Request, env: Env) {
 export default {
   async fetch(req: Request, env: Env) {
     if (new URL(req.url).pathname !== '/api/island') return env.ASSETS.fetch(req)
-    if (!['GET', 'POST'].includes(req.method)) return new Response(null, {status: 405})
+    if (!['GET', 'POST'].includes(req.method)) return new Response(null, { status: 405 })
     return route(req, env)
   },
 }

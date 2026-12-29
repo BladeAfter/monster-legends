@@ -294,9 +294,9 @@ function Contents({
                     <Seal
                       name={amount ? 'Colher' : 'Cultivando'}
                       icon={amount ? 'act5' : 'act9'}
-                      disabled={!amount || busy}
+                      disabled={busy}
                       value={amount || secs(end - now)}
-                      use={() => collect(b)}
+                      use={() => open('Fazenda')}
                     />
                   ) : (
                     <Seal name="Plantar" icon="act6" use={() => open('Fazenda')} />

@@ -3,7 +3,7 @@ import { database } from './scripts/sqlite.mjs'
 import { createHmac, randomUUID } from 'node:crypto'
 import assert from 'node:assert/strict'
 const token = randomUUID()
-const env = { TELEGRAM_BOT_TOKEN: token, DB: database() }
+const env = { ENABLE_TEST_ISLAND: 'true', TELEGRAM_BOT_TOKEN: token, DB: database() }
 const payload = 'auth_date=' + Math.floor(Date.now() / 1000) + '\nuser=' + JSON.stringify({ id: 123 })
 const signature = createHmac('sha256', createHmac('sha256', 'WebAppData').update(token).digest())
   .update(payload)
@@ -163,3 +163,29 @@ const house = cash.buildings.find((b) => b.element === 1)
 const moved = await log({ op: 'relocate', id: baby.id, home: house.id })
 assert.equal(moved.animals.at(-1).home, house.id)
 console.log('OK · incubadora, titularidade, relógio, custo, reserva, lar e entrega única')
+
+const trainee2 = session(315)
+const aurora = async () => (await (await call('aurora', trainee2)).json()).state
+async function classAction(action, status = 200) {
+  const { version } = await aurora()
+  const msg = { action, version, key: randomUUID() }
+  assert.equal((await call('aurora', trainee2, msg)).status, status)
+  if (status === 200) assert.equal((await call('aurora', trainee2, msg)).status, 200)
+  return aurora()
+}
+await classAction({ op: 'learn', index: 0 }, 422)
+for (const index of [0, 1, 2, 3]) await classAction({ op: 'lesson', index, id: 'pet-0' })
+const collection = await classAction({ op: 'collect', id: 'origin-0' })
+assert.equal(collection.academy.step, 4)
+const reward = await classAction({ op: 'learn', index: 0 })
+assert.equal(reward.food, collection.food + 10)
+await classAction({ op: 'setting', index: 4, auto: true })
+await classAction({ op: 'restart' })
+await classAction({ op: 'learn', index: 0 }, 422)
+const reconnect = await aurora()
+assert.equal(reconnect.food, reward.food)
+assert.equal(reconnect.academy.step, 0)
+assert.equal(reconnect.academy.best, 4)
+assert.equal(reconnect.academy.flags[4], true)
+assert.deepEqual(reconnect.academy.claims, [0])
+console.log('OK · Academia, preferências, sessão renovada e resgate único')

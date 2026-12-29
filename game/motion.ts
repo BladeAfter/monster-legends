@@ -1,15 +1,9 @@
 import { stage, sprite } from './lore.ts'
-export const isDragon = (id: number) => id === 1 || id === 2
+export const isDragon = (id: number) => id === 9 || id === 23
 // The gait is phase-locked to the ground path. Takeoff and touchdown are
 // eased separately so a wing beat never pushes the feet through the floor.
-export function flightKey(id: number, l: number, phase: number) {
-  if (!isDragon(id)) return poseKey(id, l, phase)
-  const row = stage(l) * 4
-  return 'fly' + id + '-' + (row + [0, 1, 2, 2, 1, 0, 3, 3, 0][Math.floor(phase * 9) % 9])
-}
-export function poseKey(id: number, l: number, step: number) {
-  return 'walk' + id + '-' + (stage(l) * 4 + (Math.floor(step * 4) % 4))
-}
+export const flightKey = (id: number, l: number, _phase: number) => sprite(id, l)
+export const poseKey = flightKey
 const ease = (x: number) => x * x * (3 - 2 * x)
 export function travel(id: number, l: number, t: number) {
   const phase = (t + 12) % 12
@@ -36,12 +30,21 @@ export function travel(id: number, l: number, t: number) {
   }
 }
 
-export const winged = (id: number) => isDragon(id) || id === 9 || id === 10
+export const winged = (id: number) => [6, 7, 9, 10, 16, 23].includes(id)
 // Metres in this gait model are expressed in body lengths. Pace varies with
 // species, age and stride. No airborne frames belong to a walking cycle.
-const pace = [0.91, 1.08, 0.96, 0.78, 1.36, 0.86, 1.15, 1.21, 0.7, 1.14, 1.24, 1.01]
-const stepLength = [0.32, 0.36, 0.33, 0.3, 0.36, 0.32, 0.39, 0.4, 0.26, 0.26, 0.36, 0.3]
-const pickup = [0.062, 0.055, 0.052, 0.043, 0.07, 0.058, 0.071, 0.064, 0.039, 0.047, 0.061, 0.062]
+const pace = [
+  0.91, 1.08, 0.96, 0.78, 1.36, 0.86, 1.15, 1.21, 0.7, 1.14, 1.24, 1.01, 0.71, 0.92, 0.72, 1.25, 1.2, 1.17,
+  1.12, 0.85, 1.04, 0.88, 1.03, 0.96,
+]
+const stepLength = [
+  0.32, 0.36, 0.33, 0.3, 0.36, 0.32, 0.39, 0.4, 0.26, 0.26, 0.36, 0.3, 0.27, 0.32, 0.26, 0.41, 0.33, 0.39,
+  0.29, 0.35, 0.3, 0.34, 0.32, 0.4,
+]
+const pickup = [
+  0.062, 0.055, 0.052, 0.043, 0.07, 0.058, 0.071, 0.064, 0.039, 0.047, 0.061, 0.062, 0.046, 0.05, 0.045,
+  0.071, 0.05, 0.069, 0.04, 0.05, 0.061, 0.05, 0.05, 0.062,
+]
 const smooth = (t: number) => ease(Math.min(1, Math.max(0, t)))
 const tau = Math.PI * 2
 const wrap = (t: number) => t - Math.floor(t)
@@ -143,7 +146,7 @@ export function roam(
     const paw = pawCycle(phase + shift, stride, pickup[id], walk)
     return { ...paw, slope: slope * paw.x, x: (paw.x * Math.abs(dx)) / distance }
   })
-  const pose = lift > 0.25 && id !== 10 ? flightKey(id, level, wing) : sprite(id, level)
+  const pose = sprite(id, level)
   return {
     x,
     y,

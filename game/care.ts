@@ -1,5 +1,7 @@
 import { spell } from './spells'
-import { isDragon, winged, flightKey, poseKey } from './motion'
+import { landmarks } from './anatomy'
+import { drawSkeleton } from './gait'
+import { roam, isDragon, winged, flightKey, poseKey } from './motion'
 import { rig } from './rig'
 import { stage, sprite, colors, elements } from './lore'
 import type { Pos } from './island'
@@ -35,11 +37,12 @@ export function img(k: string) {
   }
   return cache.get(k)!
 }
+export const prefs = { fx: true, music: true, hd: true, particles: true, still: false }
 let audio: AudioContext | undefined
 const clips: Record<string, AudioBuffer> = {}
 let lootWait = 0
 export function sound(k = '', rate = 1) {
-  if (!window.AudioContext) return
+  if (!window.AudioContext || !prefs.fx) return
   if (!audio) {
     audio = new AudioContext()
     for (const id of ['bite', 'magic', 'coo', 'growl', 'loot', 'strike'])
@@ -70,7 +73,7 @@ const clamp = (x: number) => Math.min(1, Math.max(0, x))
 export function fit(el: HTMLCanvasElement, g: CanvasRenderingContext2D, quality = 1) {
   const w = el.clientWidth,
     h = el.clientHeight,
-    r = Math.min(2, devicePixelRatio, Math.sqrt(2600000 / (w * h))) * quality
+    r = Math.min(prefs.hd ? 2 : 1, devicePixelRatio, Math.sqrt(2600000 / (w * h))) * quality
   if (el.width !== Math.round(w * r) || el.height !== Math.round(h * r)) {
     el.width = Math.round(w * r)
     el.height = Math.round(h * r)
@@ -114,8 +117,7 @@ export class CareWorld {
       col = colors[env],
       tint = [1, 3, 5].map((i) => parseInt(col.slice(i, i + 2), 16) / 255)
     const model = rig(Math.min(850, Math.floor(innerHeight * devicePixelRatio)))
-    const pose = (l: number, j: number) =>
-      img(id < 2 ? 'pose' + id + '-' + (stage(l) * 3 + j) : sprite(id, l))
+    const pose = (l: number, j: number) => img(sprite(id, l))
     pose(level, 0)
     pose(level, 1)
     pose(level, 2)
@@ -136,21 +138,24 @@ export class CareWorld {
       last = ms
       const { w, h } = fit(el, g, quality)
       if (!w || !h) return
-      const t = (ms - start) / 1000,
-        dt = (ms - this.when) / 1000,
+      const t = prefs.still ? 3 : (ms - start) / 1000,
+        dt = prefs.still ? 5 : (ms - this.when) / 1000,
         feed = this.mode === 'feed' && dt < 1.23
-      const ev = this.mode === 'feed' && stage(this.level) !== stage(this.next) ? Math.max(0, dt - 0.93) : 0
+      const ev =
+        !prefs.still && this.mode === 'feed' && stage(this.level) !== stage(this.next)
+          ? Math.max(0, dt - 0.93)
+          : 0
       const skill = this.mode === 'skill' && dt < 1.5,
         touch = this.mode === 'touch' && dt < 1.25
       const energy = ev > 0 ? Math.sin(Math.PI * clamp(ev / 3)) : skill ? Math.sin((dt / 1.5) * Math.PI) : 0
       if (prev > dt) prev = 0
       if (feed && dt > 0.45 && prev <= 0.45 && !this.mute) sound('bite', 1 + 0.015 * id)
-      if (ev > 1.43 && prev < 2.36 && !this.mute) {
+      if (ev > 1.43 && prev <= 2.36 && !this.mute) {
         sound('magic')
         sound(id === 0 ? 'coo' : 'growl', 0.77)
       }
       prev = dt
-      const lv = ev >= 1.43 ? this.next : this.level,
+      const lv = (prefs.still && this.mode === 'feed') || ev >= 1.43 ? this.next : this.level,
         j = stage(lv)
       const x = w * 0.5,
         y = h * 0.65
@@ -226,15 +231,7 @@ export class CareWorld {
           if (env === 0 && i % 4 === 0) {
             for (const q of [-1, 1]) {
               g.moveTo(px, py)
-              g.ellipse(
-                px + r * q * 1.32,
-                py,
-                r * (0.4 + Math.abs(Math.sin(11 * t))),
-                r * 2,
-                q * 0.68,
-                0,
-                7,
-              )
+              g.ellipse(px + r * q * 1.32, py, r * (0.4 + Math.abs(Math.sin(11 * t))), r * 2, q * 0.68, 0, 7)
             }
           } else
             g.ellipse(
@@ -265,7 +262,7 @@ export class CareWorld {
             : 0
       const base = pose(lv, 0)
       const dr = winged(id)
-      const period = (t + 5.2) % 10.4
+      const period = prefs.still ? 5 : (t + 5.2) % 10.4
       const flying = dr && !feed && !ev && !this.drag && (touch || skill || period < 2.25)
       const flyTime = touch ? dt / 1.25 : skill ? dt / 1.5 : period / 2.25
       const lift = flying ? Math.sin(Math.PI * flyTime) : 0
@@ -277,15 +274,9 @@ export class CareWorld {
         : walking
           ? img(poseKey(id, lv, step * 3))
           : pose(lv, index)
-      if (t < 2)
-        for (let k = 0; k < 4; k++) {
-          if (isDragon(id)) img('fly' + id + '-' + (j * 4 + k))
-          img('walk' + id + '-' + (j * 4 + k))
-        }
       if (base.complete && base.naturalWidth) {
         const ratio = base.naturalWidth / base.naturalHeight
-        const H =
-          Math.max(h * 0.454, Math.min(h * (0.465 + 0.024 * j), (w * 0.95) / ratio)) * (1 + 0.085 * energy)
+        const H = Math.max(1, Math.min(h * (0.465 + 0.024 * j), (w * 0.95) / ratio)) * (1 + 0.085 * energy)
         const W = Math.min(H * ratio, w * 0.89) * (1 + 0.02 * energy)
         const bite = feed ? Math.sin(Math.PI * clamp(dt / 0.73)) : 0
         const cx =
@@ -325,25 +316,42 @@ export class CareWorld {
             0.14 * bite +
             (touch ? 0.15 * Math.sin(dt * 10) : skill ? -0.11 : blink ? 0.054 : 0) +
             0.039 * look,
-          eye =
-            id === 0
-              ? [0.64, 0.37]
-              : [
-                  [0.7, 0.45],
-                  [0.8, 0.29],
-                  [0.84, 0.213],
-                ][j]
+          eye = [landmarks[id][0][2 * j] / 100, landmarks[id][0][2 * j + 1] / 100]
         const art = pic.complete && pic.naturalWidth ? pic : base
-        const mesh = model?.draw(art, t, nod, eye, look, [1, 2, 9, 10].includes(id), tint)
+        const mesh = walking || flying ? null : model?.draw(art, t, nod, eye, look, winged(id), tint)
         g.save()
         g.globalAlpha = clamp(t * 4)
         g.translate(cx, cy)
         if (flying) g.rotate(0.032 * Math.sin(cycle * 6.283) * lift)
         if (mesh) g.drawImage(mesh, -W / 0.86 / 2, -H * (1 + 0.07 / 0.86), W / 0.86, H / 0.86)
+        else if (prefs.still) g.drawImage(art, -W / 2, -H, W, H)
         else {
-          g.rotate(nod * 0.32)
-          g.scale(1, 1 + 0.014 * Math.sin(t * 2.55))
-          g.drawImage(art, -W / 2, -H, W, H)
+          const gait = roam(id, lv, 6, 0, 1, walking ? step * 3 : t, id)
+          gait.jump = gait.sleep = gait.turning = gait.social = 0
+          gait.play = touch || skill ? 1 : 0
+          gait.sniff = bite
+          gait.lift = lift
+          gait.wing = cycle
+          if (!walking) {
+            gait.walk = 0
+            gait.paws.forEach((p) => (p.x = p.slope = p.lift = 0))
+          }
+          g.scale(W / 100, (H * ratio) / 100)
+          drawSkeleton(
+            g,
+            art,
+            id,
+            lv,
+            gait,
+            (ctx, hh) => {
+              ctx.beginPath()
+              ctx.arc(eye[0] * 100, eye[1] * hh, 3, 0.35, 2.8)
+              ctx.strokeStyle = '#371928'
+              ctx.lineWidth = 2
+              ctx.stroke()
+            },
+            false,
+          )
         }
         g.restore()
         if (this.drag || (feed && dt < 0.6)) {
@@ -379,7 +387,7 @@ export class CareWorld {
           g.save()
           const speed = ev ? ev / 3 : feed ? (dt - 0.5) / 0.75 : dt / 1.5
           g.globalCompositeOperation = 'lighter'
-          for (let i = 0; i < (energy ? 61 : 27) * quality; i++) {
+          for (let i = 0; i < (energy ? 61 : 27) * quality * (prefs.particles ? 1 : 0.25); i++) {
             const u = (speed * 1.29 + rand(i) * 0.5) % 1,
               a = i * 2.4 + speed * 6
             const px = x + Math.sin(a) * W * (0.2 + 0.49 * u),

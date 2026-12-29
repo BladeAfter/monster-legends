@@ -176,7 +176,7 @@ function assemble(art: HTMLImageElement, id: number, level: number) {
   const legs = profile.legs.map(limb)
   // In some side views the far hind paw is mostly occluded. Mirror the
   // near leg into the far stance plane instead of animating a partial toe.
-  const copyHind = !legs.some((s) => s.index === 1) || [0, 1, 5, 7, 8, 11].includes(id)
+  const copyHind = legs.length === 3
   if (copyHind) {
     const j = legs.findIndex((s) => s.index === 1)
     if (j >= 0) legs.splice(j, 1)
@@ -185,30 +185,19 @@ function assemble(art: HTMLImageElement, id: number, level: number) {
   const farOffset = id === 0 && stage(level) === 2 ? 31 : id === 5 && stage(level) !== 0 ? 21 : 13
   // Remove all the original feet (including transparent fringes between toes)
   // and follow the belly between the front and rear shoulder sockets.
-  const belly = [
-    [79, 77, 82],
-    [83, 77, 76],
-    [87, 76, 75],
-    [80, 77, 76],
-    [92, 76, 76],
-    [83, 76, 77],
-    [89, 72, 72],
-    [86, 72, 71],
-    [84, 79, 79],
-    [91, 76, 75],
-    [85, 78, 76],
-    [86, 81, 78],
-  ][id][stage(level)]
-  const body = pen(torso.sheet)
-  body.globalCompositeOperation = 'destination-out'
-  body.beginPath()
-  body.moveTo(-1, sy * (belly - 8))
-  body.quadraticCurveTo(50, sy * (belly + 8), 101, sy * (belly - 8))
-  body.lineTo(102, height + 1)
-  body.lineTo(-1, height + 1)
-  body.closePath()
-  body.fill()
-  keepConnected(torso)
+  const belly = 82
+  if (legs.length) {
+    const body = pen(torso.sheet)
+    body.globalCompositeOperation = 'destination-out'
+    body.beginPath()
+    body.moveTo(-1, sy * (belly - 8))
+    body.quadraticCurveTo(50, sy * (belly + 8), 101, sy * (belly - 8))
+    body.lineTo(102, height + 1)
+    body.lineTo(-1, height + 1)
+    body.closePath()
+    body.fill()
+    keepConnected(torso)
+  }
   return { torso, head, wing, tail, legs, hind, farOffset, height }
 }
 
@@ -280,7 +269,11 @@ export function drawSkeleton(
   const sink = still
     ? 0
     : 1.2 * Math.sin(t * 2.7) + r.sleep * 10 + r.sniff * 3 + pace * (1.15 - stride * 0.96)
-  const sway = still ? 0 : 1.65 * Math.sin(r.beat * Math.PI * 2) * pace + 2.5 * r.sniff
+  const sway = still
+    ? 0
+    : (!legs.length ? 3.2 * Math.sin(t * 4.8) * pace : 0) +
+      1.65 * Math.sin(r.beat * Math.PI * 2) * pace +
+      2.5 * r.sniff
   const kneel = r.sleep * 0.18 + r.sniff * 0.25
   const nod = still
     ? 0

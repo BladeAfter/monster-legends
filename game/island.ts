@@ -12,7 +12,7 @@ export type Pet = {
 }
 export type Pos = { x: number; y: number }
 export type Piece = Pos & { kind: number; element?: number }
-export type Building = Piece & { id: string; level: number; since: number; crop?: number }
+export type Building = Piece & { id: string; level: number; since: number; crop?: number; lastCrop?: number }
 export type Egg = {
   started?: number
   nest?: number
@@ -48,6 +48,12 @@ export type Island = {
   arenaStamp?: string
   awards?: { season: string; division: number }[]
   dailyOffer?: number
+  academy?: import('./academy.ts').Training
+  joined?: number
+  avatar?: number
+  frame?: number
+  honor?: number
+  records?: { trips: number; births: number; wins: number; partial: boolean }
   trip?: { id: string; until: number; rate: number }
 }
 export const types = [
@@ -388,6 +394,8 @@ export function roads(s: Island) {
 export function initial(test: boolean, now: number): Island {
   return {
     schema: SCHEMA,
+    joined: now,
+    records: { trips: 0, births: 0, wins: 0, partial: false },
     version: 0,
     level: 1,
     xp: 0,

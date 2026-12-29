@@ -1,3 +1,6 @@
+import { phase, type Plot } from './architect'
+import { sector, sectors } from './island'
+import { crops, secs } from './lore'
 import { roam } from './motion'
 import { resident } from './pasture'
 import {
@@ -22,10 +25,21 @@ import { DX, DY } from './island'
 import { ready } from './care'
 import { additions, anchor, markerVisible, mid, widthOf, wideZoom } from './landscape'
 import { island, scenery, groves, fly, gild, type Reward } from './painting'
-export type Draft = { piece: Piece; id?: string; plan?: boolean; returnTo?: string }
-export type Hit = { id?: string; collect?: boolean; pet?: string; pan?: boolean; pos?: Pos }
+export type Draft = { original?: Piece; piece: Piece; id?: string; returnTo?: string }
+export type Hit = {
+  id?: string
+  collect?: boolean
+  plot?: number
+  zone?: number
+  zoom?: number
+  pet?: string
+  pan?: boolean
+  pos?: Pos
+}
 type Data = {
   s: Island
+  arch?: { plans: Plot[]; paths: Piece[]; zone?: number; error: number }
+  guideId?: string
   draft?: Draft
   focus?: string
   still: boolean
@@ -46,6 +60,11 @@ export class Scene {
   y = 451
   z = 1
   target?: Pos & { z: number }
+  reveal?: { id?: string; zone?: number; when: number }
+  design(all = false) {
+    const z = Math.min(this.w / (all ? 2770 : 1500), Math.max(0.14, (this.h - 245) / (all ? 1370 : 840)))
+    this.focus({ x: 768, y: 451 + (all ? 27 : 65) / z }, Math.max(z, this.wide()))
+  }
   private rewards: Reward[] = []
   reward(b: Building, amount: number, target: HTMLElement) {
     if (amount <= 0) return
@@ -155,6 +174,8 @@ export class Scene {
       const a = this.world(p)
       return inverse(a.x, a.y)
     }
+    let pinch = 0
+    const seals = [project(18, -5), project(45, 18), project(21, 45), project(-5, 21)]
     const down = (ev: PointerEvent) => {
       el.setPointerCapture(ev.pointerId)
       first = pt(ev)
@@ -182,6 +203,7 @@ export class Scene {
         const [p, q] = [...fingers.values()]
         this.x -= (b.x - a.x) / (2 * this.z)
         this.y -= (b.y - a.y) / (2 * this.z)
+        pinch += dist(p, q) - dist(old[0], old[1])
         this.zoom(dist(p, q) / Math.max(1, dist(old[0], old[1])), {
           x: (p.x + q.x) / 2,
           y: (p.y + q.y) / 2,
@@ -202,6 +224,11 @@ export class Scene {
     const up = (ev: PointerEvent) => {
       fingers.delete(ev.pointerId)
       const { draft, hit } = this.d
+      if (moved && !fingers.size && Math.abs(pinch) > 4) {
+        hit({ zoom: pinch })
+        pinch = 0
+        return
+      }
       if (moved) {
         if (!draft && !fingers.size) hit({ pan: true })
         return
@@ -215,11 +242,16 @@ export class Scene {
         this.d.move({ x: Math.round(v.x - n), y: Math.round(v.y - n) })
         return
       }
+      const arch = this.d.arch
+      if (arch?.zone !== undefined) {
+        const mark = seals.findIndex((p, i) => !this.d.s.unlocked.includes(i) && dist(a, this.screen(p)) < 34)
+        const k = mark < 0 && inside(x) && inside(y) ? sector(x, y) : mark
+        if (k >= 0 && !this.d.s.unlocked.includes(k)) hit({ zone: k })
+        return
+      }
       for (const c of coins) if (dist(c.pos, a) < 25) return hit({ id: c.id, collect: true })
-      const pet = pets
-        .filter((c) => dist(c.pos, a) < c.r)
-        .sort((u, v) => dist(u.pos, a) - dist(v.pos, a))[0]
-      if (pet) return hit({ pet: pet.id })
+      const pet = pets.filter((c) => dist(c.pos, a) < c.r).sort((u, v) => dist(u.pos, a) - dist(v.pos, a))[0]
+      if (pet && !arch) return hit({ pet: pet.id })
       const point = this.world(a)
       for (let i = picks.length - 1; i >= 0; i--) {
         const c = picks[i],
@@ -240,10 +272,17 @@ export class Scene {
         )
         if (pixel.getImageData(0, 0, 1, 1).data[3] > 82) return hit({ id: c.id })
       }
+      if (arch) {
+        const plot = arch.plans.findIndex(
+          (t) => x >= t.x && x < t.x + size[t.kind] && y >= t.y && y < t.y + size[t.kind],
+        )
+        if (plot >= 0) return hit({ plot })
+      }
       hit(inside(x) && inside(y) ? { id: mask[key(x, y)].owner, pos: { x, y } } : {})
     }
     const wheel = (ev: WheelEvent) => {
       ev.preventDefault()
+      this.d.hit({ zoom: -ev.deltaY })
       this.zoom(Math.exp(-ev.deltaY * 0.0013), pt(ev))
     }
     el.onpointerdown = down
@@ -373,6 +412,66 @@ export class Scene {
               !c.state || c.owner === draft.id ? '#255b4226' : c.state === 1 ? '#39294477' : '#9e293888',
               '#ffffda9a',
             )
+      const anim = this.reveal
+      const age = anim ? (time - anim.when) / 1080 : 2
+      if (age >= 1 || m.still) this.reveal = undefined
+      const arch = m.arch
+      if ((arch && !draft) || anim?.zone !== undefined) {
+        const poly = (x: number, y: number, w: number, h: number, fill: string, stroke: string) => {
+          g.beginPath()
+          for (const [a, b] of [
+            [x, y],
+            [x + w, y],
+            [x + w, y + h],
+            [x, y + h],
+          ]) {
+            const p = project(a, b)
+            g.lineTo(p.x, p.y)
+          }
+          g.closePath()
+          g.fillStyle = fill
+          g.fill()
+          g.lineWidth = 1.4 / z
+          g.strokeStyle = stroke
+          g.stroke()
+        }
+        if (arch) poly(0, 0, 40, 40, '#9cff7718', '#deffc4a0')
+        ;[
+          [-10, -10, 60, 10],
+          [40, 0, 10, 50],
+          [-10, 40, 50, 10],
+          [-10, 0, 10, 40],
+        ].forEach(([x, y, w, h], i) => {
+          const active = arch?.zone === i,
+            opening = anim?.zone === i
+          if (!arch && !opening) return
+          g.save()
+          if (opening) g.globalAlpha = 1 - clamp(age, 0, 1)
+          poly(
+            x,
+            y,
+            w,
+            h,
+            active ? '#8ffcca84' : opening ? '#fffbbc' : s.unlocked.includes(i) ? '#41ff9212' : '#5a498573',
+            active ? '#fff9af' : '#ddfcff70',
+          )
+          g.restore()
+        })
+        for (const t of arch?.paths || []) tile(t, '#ffe2a981', '#ffffff15')
+        for (const q of arch?.plans || []) {
+          const p = center(q),
+            v = widthOf(q),
+            color = q.pinned ? '#ffd742' : '#61fbff'
+          if (!visible(p, 260)) continue
+          g.save()
+          g.shadowBlur = 10
+          g.shadowColor = color
+          poly(q.x, q.y, size[q.kind], size[q.kind], color + '4c', color + 'dc')
+          g.globalAlpha = 0.54 + 0.065 * Math.sin(t * 2 + p.x)
+          draw(tileArt(q), p.x, p.y, v, v, anchor(q))
+          g.restore()
+        }
+      }
       coins = []
       pets = []
       picks.length = 0
@@ -383,10 +482,32 @@ export class Scene {
         if (!visible(p, 260)) return
         const ww = widthOf(b),
           asset = img(tileArt(b)),
-          selected = !!real && m.focus === real.id
+          selected = !!real && (m.focus === real.id || m.guideId === real.id)
         if (!ready(asset)) return
         const hh = (ww * asset.naturalHeight) / asset.naturalWidth
         const place = (depth: number, fn: () => void) => (real ? queue.push({ y: depth, paint: fn }) : fn())
+        if (real && real.id === anim?.id && age < 1 && !m.still) {
+          place(p.y, () => {
+            g.save()
+            shadow(g, p.x, p.y, ww * 0.51)
+            for (let i = 0; i < 24; i++) {
+              const a = i * 2.4
+              glow(
+                g,
+                p.x + ww * Math.cos(a) * age * 0.65,
+                p.y + ww * Math.sin(a) * age * 0.24 - ww * 0.21 * age,
+                ww * 0.15 * (1 - age),
+                i % 3 ? '#eec785dd' : '#fffc83ee',
+              )
+            }
+            g.beginPath()
+            g.rect(p.x - ww, p.y + hh * (1 - anchor(b)) - hh * clamp((age - 0.12) * 1.4, 0, 1), 2 * ww, hh)
+            g.clip()
+            draw(tileArt(b), p.x, p.y, ww, hh, anchor(b))
+            g.restore()
+          })
+          return
+        }
         if (selected) {
           g.save()
           g.translate(p.x, p.y)
@@ -407,6 +528,7 @@ export class Scene {
           if (
             !real ||
             m.clean ||
+            arch ||
             draft ||
             m.focus ||
             z < this.wide() * 1.12 ||
@@ -478,6 +600,19 @@ export class Scene {
           const drawn = draw(tileArt(b), p.x, p.y, ww, hh, anchor(b), selected)
           mark(drawn)
           if (!drawn) return
+          if (kind > 0)
+            place(p.y - ww * 0.1, () =>
+              draw(
+                'spire' + b.element,
+                p.x - ww * 0.25,
+                p.y - ww * 0.035,
+                ww * (kind === 2 ? 0.25 : 0.18),
+                ww,
+                0.9,
+              ),
+            )
+          if (kind === 2)
+            place(p.y - ww * 0.04, () => draw('e8', p.x + ww * 0.32, p.y + ww * 0.02, ww * 0.08, ww, 0.86))
           detail()
           if (!m.still && [1, 2, 5, 7].includes(b.element!)) {
             g.save()
@@ -502,8 +637,32 @@ export class Scene {
             const drawn = draw(tileArt(b), p.x, p.y, ww, hh, anchor(b), selected)
             mark(drawn)
             if (!drawn) return
-            if (real?.kind === 3 && real.crop !== undefined && !pending(real, Date.now() + m.clock))
-              draw('u1', p.x, p.y - 22, 29)
+            if (real?.kind === 3 && real.crop !== undefined) {
+              const i = real.crop,
+                now = Date.now() + m.clock,
+                n = phase(real, now)
+              for (let a = -1; a <= 1; a++)
+                draw(
+                  'crop' + i + '-' + n,
+                  p.x + a * 21,
+                  p.y + 19 - 5 * Math.abs(a) + 0.64 * Math.sin(t * 3 + i + a),
+                  13 + 4 * n,
+                  25,
+                  0.95,
+                )
+              if (n < 4 && z > 0.62 && !arch && !draft && !m.clean) {
+                g.save()
+                g.font = 'bold ' + 13 / z + 'px Trebuchet MS'
+                g.lineWidth = 3 / z
+                g.textAlign = 'center'
+                g.strokeStyle = '#412217'
+                g.fillStyle = '#fff7ba'
+                const txt = secs(real.since + crops[i].seconds * 1000 - now)
+                g.strokeText(txt, p.x, p.y - ww * 0.72)
+                g.fillText(txt, p.x, p.y - ww * 0.72)
+                g.restore()
+              }
+            }
           })
           detail()
         }
@@ -533,18 +692,44 @@ export class Scene {
       for (const q of queue) q.paint()
       g.globalAlpha = 1
       if (draft) {
-        g.globalAlpha = 0.64
-        paint(draft.piece)
-        g.globalAlpha = 1
-        const err = reject(s, draft.piece, draft.id)
+        const err = arch?.error ?? reject(s, draft.piece, draft.id)
         for (const c of cells(draft.piece))
           tile(c, err ? '#ff334ca8' : '#18f7689e', err ? '#ffbadd' : '#caffdb')
+        g.save()
+        g.globalAlpha = 0.77
+        g.shadowColor = err ? '#fc193e' : '#64ff78'
+        g.shadowBlur = 13
+        paint(draft.piece)
+        g.restore()
       }
       g.restore()
       if (!m.clean && !draft) {
         const night = Math.max(0, -Math.cos((Date.now() + m.clock) / 180000))
         g.fillStyle = 'rgba(17,21,93,' + night * 0.23 + ')'
         g.fillRect(0, 0, w, h)
+      }
+      if (arch?.zone !== undefined)
+        seals.forEach((p, i) => {
+          if (s.unlocked.includes(i)) return
+          const { x, y } = this.screen(p)
+          draw(arch.zone === i ? 'act14' : 'j2', x, y, 42)
+          g.fillStyle = '#fff7cd'
+          g.strokeStyle = '#351940'
+          g.textAlign = 'center'
+          g.font = 'bold 14px Trebuchet MS'
+          g.lineWidth = 4
+          g.strokeText(sectors[i], x, y + 30)
+          g.fillText(sectors[i], x, y + 30)
+        })
+      const target = m.guideId && s.buildings.find((b) => b.id === m.guideId)
+      if (target && !draft && !m.clean) {
+        const badge = coins.find((c) => c.id === target.id)?.pos
+        const p = badge || this.screen(center(target))
+        g.save()
+        g.translate(p.x, p.y - (badge ? 38 : 54) + 4 * Math.sin(t * 4))
+        g.rotate(Math.PI / 2)
+        draw('act15', 0, 0, 33)
+        g.restore()
       }
       for (const c of coins) {
         const r = clamp(z * 17, 11, 23)

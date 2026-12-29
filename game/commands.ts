@@ -1,3 +1,6 @@
+import { full } from './architect.ts'
+import { journal, record, ends, settings } from './academy.ts'
+import { achievements, discoveries, regions, milestones, eggChance } from './journey.ts'
 import { eggAt, unlocked, nestOf, hatchMax, speedCost } from './hatchery.ts'
 import { currencies, incubation, packs, offer } from './market.ts'
 import { availableParents, breedingReason, breedCost, formTime, eggLimit } from './breeding.ts'
@@ -22,6 +25,9 @@ import { market, missions, names, odds, durations, crops } from './lore.ts'
 import { begin, turn } from './combat.ts'
 export type Action = {
   op: string
+  frame?: number
+  honor?: number
+  architect?: boolean
   id?: string
   index?: number
   name?: string
@@ -60,6 +66,7 @@ export function apply(
   const build = (v: Piece) => {
     const err = reject(s, v)
     valid(!err, reasons[err])
+    valid(!a.architect || !full(s, v.kind), reasons[10])
     pay(cost[v.kind])
     const t: Building = { id: crypto.randomUUID(), kind: v.kind, x: v.x, y: v.y, level: 1, since: now }
     if (t.kind < 3) {
@@ -71,7 +78,82 @@ export function apply(
     s.buildings.push(t)
   }
   const available = (id: string) => s.animals.find((a) => a.id === id && a.home && s.trip?.id !== id)
+  const stats = (s.records ??= {
+    trips: 0,
+    births: 0,
+    wins: input.stars.filter(Boolean).length,
+    partial: true,
+  })
+  const training = (s.academy ??= structuredClone(journal(input)))
   switch (a.op) {
+    case 'lesson':
+      valid(i >= 0 && i <= 5)
+      break
+    case 'present':
+      valid(i >= 0 && i < ends.length)
+      if (!training.seen.includes(i)) training.seen.push(i)
+      break
+    case 'learn':
+      valid(ends[i] && training.best >= ends[i] && !training.claims.includes(i), 'Recompensa indisponível.')
+      training.claims.push(i)
+      s.food += 10
+      break
+    case 'language':
+      valid(typeof a.auto === 'boolean')
+      training.english = a.auto
+      break
+    case 'setting':
+      valid(settings[i] && typeof a.auto === 'boolean')
+      training.flags[i] = a.auto
+      break
+    case 'restart':
+      training.step = 0
+      training.planted = false
+      training.zoom = 0
+      training.incubated = false
+      s.paused = false
+      break
+    case 'harvest': {
+      const ready = s.buildings.filter((t) => t.kind === 3 && pending(t, now) > 0)
+      valid(ready.length, 'Ainda não há colheita pronta.')
+      for (const t of ready) {
+        s.food += pending(t, now)
+        t.lastCrop = t.crop
+        delete t.crop
+        t.since = now
+      }
+      break
+    }
+    case 'sow': {
+      const empty = s.buildings.filter((t) => t.kind === 3 && t.crop === undefined)
+      valid(crops[i] && empty.length && empty.length === a.nest, 'Confira os terrenos livres.')
+      pay(empty.length * crops[i].price)
+      for (const t of empty) {
+        t.crop = t.lastCrop = i
+        t.since = now
+      }
+      teach(4)
+      break
+    }
+    case 'profile': {
+      const list = achievements(s),
+        frame = a.frame ?? 0,
+        title = a.honor ?? 0
+      valid(
+        (i === -1 || discoveries(s).includes(i)) &&
+          Number.isInteger(frame) &&
+          frame >= 0 &&
+          frame < 6 &&
+          list[frame]?.ok &&
+          Number.isInteger(title) &&
+          list[title]?.ok,
+        'Personalização bloqueada.',
+      )
+      s.avatar = i
+      s.frame = frame
+      s.honor = title
+      break
+    }
     case 'build':
       build(a.piece!)
       break
@@ -115,6 +197,7 @@ export function apply(
       valid(n, 'A produção ainda não está pronta.')
       if (b.kind === 3) {
         s.food += n
+        b.lastCrop = b.crop
         delete b.crop
       } else {
         s.gold += n
@@ -126,7 +209,7 @@ export function apply(
     case 'plant':
       valid(b?.kind === 3 && crops[i] && b.crop === undefined)
       pay(crops[i].price)
-      b.crop = i
+      b.crop = b.lastCrop = i
       b.since = now
       teach(4)
       break
@@ -252,6 +335,7 @@ export function apply(
       if (a.op === 'hatch')
         valid(home && room(s, home, e.species), 'Escolha um lar compatível após a incubação.')
       else valid(origin.id === b?.id && nestOf(e) === a.nest, 'Confira o ninho selecionado.')
+      stats.births++
       s.animals.push({ species: e.species, level: 1, xp: 0, home: home?.id, id: crypto.randomUUID() })
       if (e.parents) s.genes = [...new Set([...s.genes, e.parents.join('+') + '=' + e.species])]
       s.eggs.splice(i, 1)
@@ -287,6 +371,7 @@ export function apply(
       const f = s.fight
       valid(f && !f.result && turn(f, i, a.skill!, !!a.auto, roll()), 'Alvo ou habilidade indisponível.')
       if (String(f.result) === 'win') {
+        stats.wins++
         const r = f.region
         if (!s.stars[r] && s.eggs.length < eggLimit) {
           f.egg = missions[r].egg
@@ -313,12 +398,16 @@ export function apply(
       s.food += 85 * s.trip.rate
       s.gold += 140 * s.trip.rate
       s.essence += s.trip.rate
+      stats.trips++
+      const dest = s.trip.rate - 1
+      if (s.eggs.length < eggLimit && roll() < eggChance[dest])
+        s.eggs.push({ species: regions[dest].egg, ready: now })
       delete s.trip
       break
     case 'prize':
-      valid(new Set(s.animals.map((p) => p.species)).size >= [1, 5, 12][i] && !s.claims.includes(i))
+      valid(milestones[i] && discoveries(s).length >= milestones[i][0] && !s.claims.includes(i))
       s.claims.push(i)
-      s.gold += [150, 300, 1000][i]
+      s.gold += milestones[i][1]
       break
     case 'guide':
       valid(i === s.guide && [0, 1].includes(i))
@@ -337,6 +426,7 @@ export function apply(
       s.level++
     }
   }
+  record(input, s, a)
   grid(s)
   s.version++
   return s

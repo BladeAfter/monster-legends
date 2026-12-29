@@ -225,7 +225,12 @@ export function Hatchery({
                 {art('act13', 42)}
               </button>
               <div>
-                <h1>{tabs[tab]}</h1>
+                <h1>
+                  {tabs[tab]}
+                  <button onClick={() => open('Academia')} className="nestGuide" aria-label="Guia dos ovos">
+                    {art('u8', 30)}
+                  </button>
+                </h1>
                 {tower && tab !== 1 && (
                   <div className="hLevel">
                     {labs.length > 1 && (
@@ -601,6 +606,9 @@ export function Hatchery({
                 {baby.home ? 'Voltar aos ninhos' : 'Guardar na reserva'}
               </button>
               <button onClick={() => care(baby.id)}>Ver criatura</button>
+            </div>
+            <div className="hActions">
+              <button onClick={() => open('Codex Mythica')}>Ver no Codex</button>
             </div>
           </div>
         </div>

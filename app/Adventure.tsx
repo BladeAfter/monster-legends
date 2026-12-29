@@ -1,7 +1,8 @@
 'use client'
 import { seasonKey } from '../game/league'
 import { impactAt, spell } from '../game/spells'
-import { winged, flightKey, poseKey } from '../game/motion'
+import { resident } from '../game/pasture'
+import { roam, winged, flightKey, poseKey } from '../game/motion'
 import { useState, useEffect, useRef } from 'react'
 import { Check, Lock, X } from 'lucide-react'
 import { type Island, type Pet, type Building } from '../game/island'
@@ -23,7 +24,7 @@ import {
 import { Sanctuary } from './Sanctuary'
 import { type Battle } from '../game/combat'
 import { art, type Send } from './Care'
-import { img, fit, shadow, sound, ready } from '../game/care'
+import { prefs, img, fit, shadow, sound, ready } from '../game/care'
 type Props = {
   s: Island
   view: string
@@ -74,6 +75,9 @@ export function Adventure({ s, view, open, close, care, pick, send, now, busy, b
       <div className="adventure">
         <div className="map">
           <h1>Terras da Aurora</h1>
+          <button aria-label="Guia de batalha" className="bookHint" onClick={() => open('Academia')}>
+            {art('u8', 41)}
+          </button>
           <button style={{ bottom: '4%', left: '50%' }} onClick={() => open('Arena PvP')}>
             {art('league2', 53)}
             <strong>Arena PvP</strong>
@@ -177,77 +181,6 @@ export function Adventure({ s, view, open, close, care, pick, send, now, busy, b
                 <strong>{i === 0 ? 'Ilhas e expansões' : i === 2 ? 'Mapa da campanha' : v}</strong>
               </button>
             ))}
-          {view === 'Expedições' &&
-            (s.trip ? (
-              <>
-                <h2>{names[s.animals.find((a) => a.id === s.trip!.id)!.species]}</h2>
-                <p>
-                  Recompensa reservada até a coleta. {s.trip.rate * 140} ouro, {s.trip.rate * 85} alimentos e{' '}
-                  {s.trip.rate} essência.
-                </p>
-                <button
-                  className="cta full"
-                  disabled={busy || s.trip.until > now}
-                  onClick={async () => {
-                    if (await send({ op: 'return' })) close()
-                  }}
-                >
-                  {s.trip.until > now ? secs(s.trip.until - now) : 'Coletar'}
-                </button>
-              </>
-            ) : (
-              <>
-                <p>A criatura fica fora da arena e do santuário até retornar.</p>
-                <div className="inventory">
-                  {team.map((p) => (
-                    <button key={p.id} className="slot" aria-pressed={exp === p.id} onClick={() => E(p.id)}>
-                      {art(sprite(p.species, p.level), 67)}
-                      {names[p.species]}
-                    </button>
-                  ))}
-                </div>
-                {durations.map((v, i) => (
-                  <button
-                    key={i}
-                    className="record"
-                    disabled={!exp || busy}
-                    onClick={async () => {
-                      if (await send({ op: 'trip', index: i, id: exp })) close()
-                    }}
-                  >
-                    <strong>{i ? v / 60 + ' h' : '30 min'}</strong>
-                    {art('u0', 24)}
-                    {140 * (i + 1)}
-                    {art('u1', 24)}
-                    {85 * (i + 1)}
-                    {art('j2', 24)}
-                    {i + 1}
-                  </button>
-                ))}
-              </>
-            ))}
-          {view === 'Fazenda' &&
-            b &&
-            crops.map((c, i) => (
-              <button
-                key={i}
-                className="record"
-                disabled={busy || c.price > s.gold}
-                onClick={async () => {
-                  if (await send({ op: 'plant', id: b.id, index: i })) close()
-                }}
-              >
-                {art('u1')}
-                <strong>
-                  {c.name}
-                  <small>
-                    {secs(c.seconds * 1000)} · +{c.yield * b.level} alimentos
-                  </small>
-                </strong>
-                {art('u0', 25)}
-                {c.price}
-              </button>
-            ))}
           {view === 'Santuário da Origem' &&
             (!s.buildings.some((b) => b.kind === 5) ? (
               <button className="cta full" onClick={() => pick(5)}>
@@ -256,62 +189,6 @@ export function Adventure({ s, view, open, close, care, pick, send, now, busy, b
             ) : (
               <Sanctuary {...{ s, now, open, busy, care, pair, send }} setPair={P} />
             ))}
-          {view === 'Codex Mythica' && (
-            <>
-              <p>
-                {seen.size} de {names.length} descobertas
-              </p>
-              {[1, 5, 12].map((v, i) => (
-                <div className="record" key={i}>
-                  Descobertas · {v}
-                  <button
-                    disabled={seen.size < v || s.claims.includes(i) || busy}
-                    onClick={() => send({ op: 'prize', index: i })}
-                  >
-                    {s.claims.includes(i) ? (
-                      'Coletado'
-                    ) : (
-                      <>
-                        {art('u0', 23)}
-                        {[150, 300, 1000][i]}
-                      </>
-                    )}
-                  </button>
-                </div>
-              ))}
-            </>
-          )}
-          {view === 'Codex Mythica' && (
-            <div className="inventory">
-              {names.map((v, i) => {
-                const p = s.animals.find((a) => a.species === i),
-                  hide = !p
-                return (
-                  <button
-                    key={i}
-                    className={'slot ' + (hide ? 'mystery' : '')}
-                    disabled={busy || hide}
-                    onClick={() => p && care(p.id)}
-                  >
-                    {art(sprite(i, p?.level || 1), 91)}
-                    <strong>{hide ? '???' : v}</strong>
-                    <small>{hide ? 'Por descobrir' : rarities[tier[i]] + ' · ' + el[elements[i][0]]}</small>
-                    {s.genes
-                      .filter((z) => z.endsWith('=' + i))
-                      .map((g) => (
-                        <small key={g}>
-                          {g
-                            .split('=')[0]
-                            .split('+')
-                            .map((x) => names[Number(x)])
-                            .join(' + ')}
-                        </small>
-                      ))}
-                  </button>
-                )
-              })}
-            </div>
-          )}
         </div>
       </section>
     </div>
@@ -329,7 +206,7 @@ function Fusion({ parents, species }: { parents: Pet[]; species: number }) {
     const bg = img('world9')
     let id = 0
     const render = (time: number) => {
-      const u = Math.max(0, (time - at) / 2100),
+      const u = prefs.still ? 1 : Math.max(0, (time - at) / 2100),
         { w, h } = fit(canvas, g),
         size = Math.min(w * 0.36, h * 0.39),
         y = h * 0.5
@@ -448,7 +325,7 @@ export function Arena({
           progress + Math.min(ms - prev, 100) / (accelerated.current ? 535 : f.skill === 2 ? 1380 : 1070),
         )
       prev = ms
-      const u = progress
+      const u = prefs.still ? 1 : progress
       if (replay && u >= impactAt && !landed) {
         setDisplay(f)
         landed = true
@@ -485,7 +362,7 @@ export function Arena({
         const [x, y] = xy(i),
           moving = i === f.source ? impact : 0,
           dragon = winged(p.species),
-          beat = ms * 0.00185 + i
+          beat = prefs.still ? 5 : ms * 0.00185 + i
         const flight = dragon && (moving > 0 || beat % 9 < 3.35)
         const still = img(sprite(p.species, p.level)),
           anim =
@@ -509,9 +386,29 @@ export function Arena({
         const ratio = a.naturalHeight / a.naturalWidth || 1,
           ph = Math.min(sz * ratio, sz * 0.91),
           pw = ph / ratio
-        g.rotate(0.026 * Math.sin(ms * 0.004 + i) + moving * 0.21)
+        g.rotate(prefs.still ? 0 : 0.026 * Math.sin(ms * 0.004 + i) + moving * 0.21)
         g.globalAlpha = p.hp ? 1 : 1 - shock
-        if (ready(a)) g.drawImage(a, -pw * 0.5, -ph + 3, pw, ph * (1 + 0.018 * Math.sin(i + ms * 0.006)))
+        if (ready(a)) {
+          const path = roam(p.species, p.level, 6, 0, 1, ms * 0.001, i, prefs.still)
+          path.x = 0
+          path.y = 0
+          path.jump = 0
+          path.face = 1
+          path.turning = 0
+          path.sleep = p.hp ? 0 : shock
+          path.sniff = moving
+          path.play = f.result && p.hp ? 1 : moving
+          path.social = p.shield ? 0.7 : 0
+          if (i === f.hit) g.rotate(-kick * 0.48)
+          g.scale(pw / path.sz, pw / path.sz)
+          resident(
+            g,
+            { id: '', species: p.species, level: p.level, xp: 0 },
+            { x: 0, y: 0 },
+            path,
+            prefs.still,
+          )
+        }
         g.restore()
       }
       if (f.source >= 0 && u < 1) {

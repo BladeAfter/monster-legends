@@ -1,4 +1,4 @@
-import { params, names, affinity, effect, skills, missions } from './lore.ts'
+import { params, names, affinity, effect, ultimate, skills, missions } from './lore.ts'
 export function unit(species: number, level: number) {
   const [max, atk, def, speed, crit] = params(species, level)
   return {
@@ -136,7 +136,7 @@ export function turn(f: Battle, target: number, skill: number, auto: boolean, r:
   a.cd = skill === 1 ? 2 : Math.max(0, a.cd - 1)
   a.charge = skill === 2 ? 0 : Math.min(2, a.charge + 1)
   if (skill)
-    switch (effect[a.species]) {
+    switch ((skill === 2 ? ultimate : effect)[a.species]) {
       case 0: {
         const ally = f.units
           .filter((u, i) => !enemy(i) && u.hp)
@@ -154,7 +154,30 @@ export function turn(f: Battle, target: number, skill: number, auto: boolean, r:
         b.ice = 1
         break
       case 4:
-        a.hp = Math.min(a.max, a.hp + Math.ceil(0.45 * dmg))
+        a.hp = Math.min(a.max, a.hp + Math.ceil(0.45 * f.damage))
+        break
+      case 5:
+        f.units.forEach((u, i) => {
+          if (!enemy(i)) u.ice = u.burn = 0
+        })
+        break
+      case 6:
+        b.burn = 2
+        a.hp = Math.min(a.max, a.hp + Math.round(0.3 * a.atk))
+        break
+      case 7:
+        f.units.forEach((u, i) => {
+          if (enemy(i) && i !== target) u.hp = Math.max(0, u.hp - Math.round(f.damage * 0.15))
+        })
+        break
+      case 8:
+        b.charge = Math.max(0, b.charge - 1)
+        break
+      case 9:
+        f.units.forEach((u, i) => {
+          if (!enemy(i)) u.cd = Math.max(0, u.cd - 1)
+        })
+        break
     }
   if (a.burn) {
     a.burn--

@@ -91,7 +91,7 @@ function Pedestal({ i }: { i: number }) {
   const r = tier[i]
   return (
     <span className="pedestal" style={{ '--light': colors[elements[i][0]] } as CSSProperties}>
-      {art('stands' + r, 177)}
+      {art('stands' + Math.min(4, r), 177)}
       {art(egg(i), 150)}
       {Array.from({ length: 4 + 2 * r }, (_, k) => (
         <i key={k} style={{ left: 12 + 76 * rand(k + 25) + '%', animationDelay: -k * 0.57 + 's' }} />
@@ -102,7 +102,7 @@ function Pedestal({ i }: { i: number }) {
 function Tier({ i }: { i: number }) {
   return (
     <span className="grade">
-      {art(['k0', 'j4', 'u2', 'j2', 'j5'][tier[i]], 18)}
+      {art(['k0', 'j4', 'u2', 'j2', 'j5', 'r9', 'r10'][tier[i]], 18)}
       {rarities[tier[i]]}
     </span>
   )

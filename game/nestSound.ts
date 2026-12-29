@@ -1,3 +1,4 @@
+import { prefs } from './care'
 export class NestSound {
   ctx?: AudioContext
   effects?: AudioBuffer
@@ -26,7 +27,7 @@ export class NestSound {
       .catch(() => {})
     decode('dawn')
       .then((buffer) => {
-        if (this.stopped) return
+        if (this.stopped || !prefs.music) return
         const node = ctx.createBufferSource(),
           gain = ctx.createGain()
         node.buffer = buffer
@@ -39,7 +40,7 @@ export class NestSound {
   }
   play(n: number, rate = 1) {
     const ctx = this.ctx
-    if (!this.enabled || !ctx || !this.effects || this.stopped || document.hidden) return
+    if (!prefs.fx || !this.enabled || !ctx || !this.effects || this.stopped || document.hidden) return
     const source = ctx.createBufferSource(),
       vol = ctx.createGain()
     source.buffer = this.effects
@@ -51,8 +52,11 @@ export class NestSound {
   }
   call(i: number) {
     this.play(
-      [4, 5, 5, 5, 4, 4, 5, 5, 4, 6, 6, 4][i],
-      [1.04, 1.38, 1.7, 0.84, 1.72, 0.87, 1.08, 0.72, 0.68, 0.93, 1.34, 1.23][i],
+      [4, 5, 5, 5, 4, 4, 5, 5, 4, 6, 6, 5, 5, 6, 4, 5, 6, 4, 5, 5, 6, 6, 4, 5][i],
+      [
+        1.04, 1.38, 1.7, 0.84, 1.72, 0.87, 1.08, 0.72, 0.68, 0.93, 1.34, 1.23, 0.56, 0.84, 0.73, 1.11, 1.6,
+        1.44, 1.53, 0.69, 1.21, 0.77, 1.63, 0.48,
+      ][i],
     )
   }
   dispose() {

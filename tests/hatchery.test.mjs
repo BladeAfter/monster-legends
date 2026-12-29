@@ -86,8 +86,9 @@ test('operator rules and server quotes', () => {
   assert.equal(x[13].active, false)
   assert.throws(() => apply(island(), { op: 'exchange', index: 6 }, t, () => 0, x))
 })
-test('12 species retain prices and durations', () => {
-  assert.equal(market.length, 12)
+test('original prices stay fixed and all 24 eggs follow the duration table', () => {
+  assert.deepEqual(market.slice(0, 12), [125, 125, 150, 225, 275, 300, 480, 500, 860, 1100, 640, 925])
+  assert.equal(market.length, 24)
   market.forEach((price, i) => {
     const s = cmd(cmd(island(), 'buy', i), 'incubate')
     assert.equal(s.eggs[0].end - t, incubation(i))

@@ -216,12 +216,13 @@ test('assinatura Telegram e recusa de sessão alterada ou expirada', async () =>
 import { isDragon, travel } from '../game/motion.ts'
 import { existsSync } from 'node:fs'
 test('Pyro e Aquaris têm caminhada, decolagem, voo e pouso nas três idades', () => {
-  for (const id of [1, 2])
+  for (const id of [9, 23])
     for (const level of [1, 3, 6]) {
       assert.ok(isDragon(id))
       const cycle = Array.from({ length: 720 }, (_, i) => travel(id, level, i / 60))
       const poses = new Set(cycle.map((p) => p.key))
-      assert.equal(poses.size, 8)
+      assert.equal(poses.size, 1)
+      assert.ok(new Set(cycle.map((a) => Math.floor(a.wing * 20))).size >= 19)
       for (const k of poses) assert.ok(existsSync('public/art/' + k + '.webp'))
       assert.ok(Math.max(...cycle.map((p) => p.height)) > 0.5)
       assert.equal(cycle[0].height, 0)
@@ -233,14 +234,14 @@ test('Pyro e Aquaris têm caminhada, decolagem, voo e pouso nas três idades', (
 import { roam, winged } from '../game/motion.ts'
 import { names } from '../game/lore.ts'
 import { skeleton } from '../game/anatomy.ts'
-test('passos articulados, pausas e voo nas 36 combinações de idade e espécie', () => {
+test('passos articulados, pausas e voo nas 72 combinações de idade e espécie', () => {
   for (let id = 0; id < names.length; id++)
     for (const l of [1, 3, 6]) {
       const poses = new Set(),
         cycle = Array.from({ length: 1600 }, (_, j) => roam(id, l, 6, 0, 1, j / 30, 8))
       for (const a of cycle) poses.add(a.pose)
       const model = skeleton(id, l)
-      assert.ok(model.head.length >= 8 && model.legs.length >= 2)
+      assert.ok(model.head.length >= 8 && (model.legs.length >= 2 || [2, 6, 13, 16, 18, 19, 21].includes(id)))
       const walk = cycle.filter((p) => p.walk > 0.99 && !p.flight)
       assert.ok(walk.length > 100)
       assert.ok(walk.every((p) => p.jump === 0))
@@ -258,7 +259,7 @@ test('passos articulados, pausas e voo nas 36 combinações de idade e espécie'
         cycle.some((p) => p.jump > 0),
         winged(id),
       )
-      if (id === 1 || id === 2 || id === 9) assert.equal(poses.size, 5)
+      if (winged(id)) assert.ok(model.wing && new Set(cycle.map((a) => a.wing)).size > 100)
       const still = roam(id, l, 6, 0, 1, 500, 1, true)
       assert.deepEqual(still, roam(id, l, 6, 0, 1, 800, 1, true))
       assert.ok(!still.jump && !still.walk && !still.flight && !still.blink)

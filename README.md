@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Abra [a ilha](http://127.0.0.1:4174/), [a incubadora](http://127.0.0.1:4174/?incubadora=1), [o mercado](http://127.0.0.1:4174/?mercado=1) ou [a arena do Vale](http://127.0.0.1:4174/?ilha=vale&arena=1). Reinicie o comando depois de editar o código.
+Abra [a ilha](http://127.0.0.1:4174/), [a incubadora](http://127.0.0.1:4174/?incubadora=1), [o mercado](http://127.0.0.1:4174/?mercado=1) ou [a Academia](http://127.0.0.1:4174/?academia=1). Reinicie o comando depois de editar o código.
 
 A prévia local funciona apenas em 127.0.0.1. Ela assina uma sessão de desenvolvimento com uma chave efêmera e grava o progresso em `preview.sqlite`, ignorado pelo Git. O Worker distribuído não inclui esse servidor local. Nenhum progresso de contas reais acompanha o repositório.
 
@@ -35,9 +35,17 @@ O repositório não inclui uma rotina de publicação automática. Um push não 
 
 ## Jogabilidade
 
-A Ilha da Aurora começa com Bamboo e Pyro. Toque no retrato para visitar o Vale dos Ventos, uma área de teste com doze espécies e oito habitats. Dê zoom com dois dedos para ver as poses. Os recursos e a progressão das duas ilhas são independentes.
+A Ilha da Aurora começa com Bamboo e Pyro. Toque no retrato para abrir o perfil. O mapa do Arquipélago permite ampliar a Aurora. As demais ilhas estão seladas. O Vale dos Ventos continua disponível como cenário isolado de teste na verificação do servidor.
 
-O núcleo tem 40 × 40 células. Com os quatro setores e a remoção das 16 rochas, há 3.500 células úteis. A vila usa 446 para as estruturas mais 148 para caminhos. Os habitats usam animação esquelética 2,5D com 36 configurações de articulações. A passada acompanha a distância percorrida. Só os alados se afastam do solo. A câmera e o jogo são renderizados em tempo real.
+O núcleo tem 40 × 40 células. Com os quatro setores e a remoção das 16 rochas, há 3.500 células úteis. A vila usa 446 para as estruturas mais 148 para caminhos. Os habitats usam animação esquelética 2,5D com 72 configurações de articulações. A passada acompanha a distância percorrida. Só os alados se afastam do solo. A câmera e o jogo são renderizados em tempo real.
+
+## Academia de Guardiões
+
+Acesse pelo retrato de Aurelion ou use ?academia=1. As 15 etapas da trilha avançam durante o jogo. Os capítulos liberam 10 alimentos cada. A graduação libera o título Guardião do Arquipélago. Resgates e preferências permanecem no estado da ilha quando o jogador reinicia a trilha. Os exercícios de Praticar usam uma cópia descartável com tempo acelerado e sem chamadas à API.
+
+Use ?arquiteto=1 para abrir a oficina. A Visão do Reino combina propostas de construção com os planos da sessão. A confirmação individual valida os recursos e a posição no servidor. A meta de oito habitats grandes do plano mantém o teto geral de 32 habitats na ilha.
+
+Os atalhos ?perfil=1, ?arquipelago=1, ?expedicoes=1 e ?codex=1 abrem diretamente cada ambiente. As viagens usam o relógio do servidor. Espécies, formas e ovos preservam os índices das coleções anteriores.
 
 ## Atualização da ilha, santuário e arena
 
@@ -59,7 +67,7 @@ O nascimento grava o bebê na reserva de Monstros antes da animação. O jogador
 
 ## Mercado
 
-Acesse pelo menu ou por ?mercado=1. O servidor define os preços dos 12 ovos. Os 18 pacotes usam apenas recursos do jogo. Uma gema vale 250 de ouro ou 100 de comida. Cinco essências compram uma gema. A oferta diária muda à meia-noite UTC e admite uma compra por ilha. O posicionamento de uma construção só consome ouro na confirmação.
+Acesse pelo menu ou por ?mercado=1. O servidor define os preços dos 24 ovos. Os 18 pacotes usam apenas recursos do jogo. Uma gema vale 250 de ouro ou 100 de comida. Cinco essências compram uma gema. A oferta diária muda à meia-noite UTC e admite uma compra por ilha. O posicionamento de uma construção só consome ouro na confirmação.
 
 Para configurar pacotes, defina a variável de servidor MARKET_RATES como texto JSON. Cada família usa o prefixo coins, fruit ou jewels seguido do índice de 0 a 5. Use false para pausar uma oferta. Por exemplo, a configuração abaixo ajusta o primeiro pacote de ouro e desativa o primeiro pacote de comida.
 
@@ -69,6 +77,6 @@ Para configurar pacotes, defina a variável de servidor MARKET_RATES como texto 
 
 ## Arena
 
-Abra ?ilha=vale&arena=1 para formar um trio no Vale dos Ventos. Uma conta precisa de três criaturas alojadas e disponíveis. Registre a defesa a cada temporada. A arena é assíncrona e só oferece adversários inscritos no mesmo território e mês UTC. O servidor normaliza os trios para o nível 6 e controla o combate. O intervalo de revanche é de 15 minutos. A classificação exibe os 100 primeiros, com seis divisões. Ao disputar três ataques no mês, o jogador pode resgatar um brasão e essência na temporada seguinte.
+Abra ?arena=1 para formar um trio na Ilha da Aurora. Uma conta precisa de três criaturas alojadas e disponíveis. Registre a defesa a cada temporada. A arena é assíncrona e só oferece adversários inscritos no mesmo território e mês UTC. O servidor normaliza os trios para o nível 6 e controla o combate. O intervalo de revanche é de 15 minutos. A classificação exibe os 100 primeiros, com seis divisões. Ao disputar três ataques no mês, o jogador pode resgatar um brasão e essência na temporada seguinte.
 
 Para homologar o PvP no Telegram, use duas contas autorizadas no mesmo bot, com defesas registradas na mesma ilha. As contas privadas da prévia ficam separadas do bot.

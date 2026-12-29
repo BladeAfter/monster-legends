@@ -1,7 +1,10 @@
-export const el =
-    'Natureza Fogo Água Terra Eletricidade Gelo Luz Trevas Metal Espírito Cósmico Vento'.split(' '),
+export const el = 'Natureza Fogo Água Terra Eletricidade Gelo Luz Trevas Metal Espírito Cósmico Vento'.split(
+    ' ',
+  ),
   names =
-    'Bamboo Pyro Aquaris Rockhorn Voltix Frostpaw Solaris Nyx Bronzélio Cosmora Aérion Braseiro'.split(' ')
+    'Bamboo Pyro Aquaris Rockhorn Voltix Frostpaw Solaris Nyx Bronzélio Cosmora Aérion Braseiro Magmoth Abysscale Thornback Stormfang Moonveil Crystalis Ironclaw Sandwyrm Soulhorn Nebulon Venomcrest Chronovar'.split(
+      ' ',
+    )
 export const colors = [
   '#6dff9a',
   '#ff7041',
@@ -17,7 +20,7 @@ export const colors = [
   '#a7faff',
 ]
 export const rarities = 'Origin Awakened Ascendant Ancient Celestial Primordial Eternal'.split(' ')
-export const tier = [0, 0, 0, 1, 1, 1, 2, 2, 3, 4, 2, 3]
+export const tier = [0, 0, 0, 1, 1, 1, 2, 2, 3, 4, 2, 3, 2, 3, 1, 2, 4, 3, 2, 3, 4, 5, 2, 6]
 export const elements = [
   [0],
   [1],
@@ -31,43 +34,85 @@ export const elements = [
   [10, 6, 9],
   [11, 6],
   [1, 0, 9],
+  [1, 3],
+  [2, 7],
+  [0, 3],
+  [4, 11],
+  [9, 6],
+  [5, 6],
+  [8, 7],
+  [3, 1],
+  [9, 3],
+  [10, 2],
+  [0, 7],
+  [10, 8, 9],
 ]
 export const family = [
-  'Panda da Natureza',
-  'Dragão das Chamas',
-  'Dragão Oceânico',
-  'Rinoceronte de Quartzo',
-  'Raposa Elétrica',
-  'Panda Glacial',
-  'Tigre Solar',
-  'Lobo Abissal',
-  'Tartaruga de Metal',
-  'Fênix Cósmica',
-  'Grifo dos Ventos',
-  'Panda Vulcânico',
+  'Panda espiritual',
+  'Salamandra vulcânica',
+  'Axolote dos recifes',
+  'Rinoceronte mineral',
+  'Tigre elétrico',
+  'Raposa glacial',
+  'Fênix celestial',
+  'Quimera abissal',
+  'Tatu dracônico',
+  'Dragão astral',
+  'Grifo espiritual',
+  'Leão das raízes de fogo',
+  'Mamute vulcânico',
+  'Serpente marinha abissal',
+  'Tartaruga de espinhos',
+  'Lobo das tempestades',
+  'Mariposa lunar',
+  'Cervo cristalino',
+  'Escorpião metálico',
+  'Verme dracônico',
+  'Cabra espectral',
+  'Polvo cósmico',
+  'Camaleão venenoso',
+  'Dragão temporal',
 ]
 export const skills = [
-  ['Bambu vital', 'Coração da floresta'],
-  ['Rajada ígnea', 'Erupção'],
-  ['Onda viva', 'Maré alta'],
-  ['Investida', 'Ruptura sísmica'],
-  ['Arco em cadeia', 'Supercélula'],
-  ['Abraço gelado', 'Nevasca'],
-  ['Garra solar', 'Sol do meio-dia'],
-  ['Presa vazia', 'Eclipse'],
-  ['Casco de bronze', 'Muralha viva'],
-  ['Poeira estelar', 'Supernova'],
-  ['Mergulho veloz', 'Olho do ciclone'],
-  ['Punho de cinzas', 'Chuva de brasas'],
+  ['Punho de Bambu', 'Regeneração Natural'],
+  ['Sopro Vulcânico', 'Queimadura'],
+  ['Onda Curativa', 'Prisão Aquática'],
+  ['Investida Sísmica', 'Armadura Mineral'],
+  ['Presas Elétricas', 'Paralisia'],
+  ['Tempestade Glacial', 'Congelamento'],
+  ['Renascimento Solar', 'Purificação'],
+  ['Maldição Abissal', 'Drenagem Espiritual'],
+  ['Carapaça de Aço', 'Avalanche Blindada'],
+  ['Poeira Estelar', 'Supernova'],
+  ['Mergulho Veloz', 'Olho do Ciclone'],
+  ['Rugido Incandescente', 'Floresta Flamejante'],
+  ['Passo de Magma', 'Caldeira Ancestral'],
+  ['Abraço da Fossa', 'Abismo Faminto'],
+  ['Barreira de Espinhos', 'Jardim Regenerador'],
+  ['Mordida Trovejante', 'Matilha do Trovão'],
+  ['Pó de Lua', 'Véu de Prata'],
+  ['Chifres de Cristal', 'Luz Refratada'],
+  ['Garra de Ferro', 'Ferrão Corrosivo'],
+  ['Areia Movediça', 'Espiral do Deserto'],
+  ['Salto Etéreo', 'Canto dos Ecos'],
+  ['Tentáculos Estelares', 'Vórtice Sideral'],
+  ['Saliva Ácida', 'Emboscada Tóxica'],
+  ['Pulso Temporal', 'Ampulheta Inversa'],
 ]
-export const effect = [0, 1, 0, 2, 3, 3, 1, 4, 2, 0, 3, 1],
-  explain = [
-    'Cura o aliado mais ferido em 75% do ataque.',
-    'Queima por 2 turnos e tira 8% da vida máxima por turno.',
-    'Reduz em 38% os próximos dois impactos.',
-    'Reduz o próximo ataque inimigo em 45%.',
-    'Recupera 45% do dano causado.',
-  ]
+export const effect = [2, 1, 0, 3, 7, 3, 0, 3, 2, 0, 3, 1, 2, 3, 2, 7, 3, 0, 2, 3, 4, 4, 1, 8]
+export const ultimate = [0, 1, 3, 2, 3, 8, 5, 4, 7, 7, 5, 6, 1, 4, 0, 8, 5, 2, 1, 7, 5, 3, 4, 9]
+export const explain = [
+  'Cura o aliado mais ferido em 75% do ataque.',
+  'Queima por 2 turnos, tirando 8% da vida máxima por turno.',
+  'Reduz em 38% os próximos dois impactos.',
+  'Reduz o próximo ataque inimigo em 45%.',
+  'Recupera 45% do dano causado.',
+  'Remove queimadura e fraqueza de toda a equipe.',
+  'Queima o alvo e cura 30% do ataque do lançador.',
+  'Atinge os outros inimigos com 15% do dano.',
+  'Remove uma carga da habilidade suprema do alvo.',
+  'Reduz em um turno a recarga da equipe.',
+]
 export const stage = (l: number) => (l >= 6 ? 2 : l >= 3 ? 1 : 0),
   form = (l: number) => ['Filhote', 'Jovem', 'Adulto'][stage(l)],
   sprite = (i: number, l: number) => 'm' + i + '-' + stage(l),
@@ -92,7 +137,10 @@ export const crops = [
   seconds: [15, 60, 300, 1800, 7200, 28800][i],
   yield: [35, 95, 190, 445, 1000, 2050][i],
 }))
-export const market = [125, 125, 150, 225, 275, 300, 480, 500, 860, 1100, 640, 925],
+export const market = [
+    125, 125, 150, 225, 275, 300, 480, 500, 860, 1100, 640, 925, 610, 860, 300, 620, 1250, 870, 550, 915,
+    1300, 2400, 650, 4500,
+  ],
   durations = [30, 120, 240, 480, 720]
 export const secs = (ms: number) =>
   ms > 3600000
@@ -141,6 +189,18 @@ export function odds(a: number, b: number, l: number) {
       '3-5': 7,
       '0-2': 4,
       '1-2': 3,
+      '1-3': 12,
+      '2-7': 13,
+      '0-8': 14,
+      '4-10': 15,
+      '6-10': 16,
+      '5-6': 17,
+      '7-8': 18,
+      '3-12': 19,
+      '3-7': 20,
+      '2-9': 21,
+      '0-7': 22,
+      '8-9': 23,
     } as Record<string, number>
   )[[a, b].sort((x, y) => x - y).join('-')]
   const w = names.map((_, i) =>
