@@ -1,4 +1,5 @@
 'use client'
+import { tr, locale } from '../game/i18n'
 import { useState } from 'react'
 import type { Island, Pet } from '../game/island'
 import {
@@ -68,11 +69,12 @@ export function Sanctuary({
       <div className="nestTop">
         <div className="nestWallet">
           {art('u0', 22)}
-          {s.gold.toLocaleString('pt-BR')}
+          {s.gold.toLocaleString(locale())}
           {art('u1', 22)}
-          {s.food.toLocaleString('pt-BR')}
+          {s.food.toLocaleString(locale())}
           <button onClick={() => open('Incubadora')}>
-            {art('act7', 27)}Ovos {s.eggs.length}/{eggLimit}
+            {art('act7', 27)}
+            {tr('Ovos')} {s.eggs.length}/{eggLimit}
           </button>
         </div>
         <div className="pair">
@@ -81,7 +83,7 @@ export function Sanctuary({
             return p ? (
               <div key={p.id}>
                 <button
-                  aria-label={'Retirar ' + names[p.species]}
+                  aria-label={tr('Retirar ' + names[p.species])}
                   disabled={busy}
                   onClick={() => select(p)}
                 >
@@ -89,44 +91,52 @@ export function Sanctuary({
                     {art(sprite(p.species, p.level), 83)}
                   </span>
                   <span>
-                    {p.nickname || names[p.species]} · Nv. {p.level}
+                    {p.nickname || names[p.species]} {tr('· Nv.')} {p.level}
                   </span>
                 </button>
                 {p.level < adultLevel ? (
                   <button
                     className="portion"
-                    aria-label={'Alimentar ' + names[p.species]}
+                    aria-label={tr('Alimentar ' + names[p.species])}
                     disabled={busy || short.includes(p)}
                     onClick={() => feed(p)}
                   >
-                    Alimentar {art('u1', 21)}
+                    {tr('Alimentar')} {art('u1', 21)}
                     {p.level * 10}
                   </button>
                 ) : (
-                  <small>{art('act14', 19)} Adulto</small>
+                  <small>
+                    {art('act14', 19)} {tr('Adulto')}
+                  </small>
                 )}
               </div>
             ) : (
               <div key={'empty' + i}>
                 {art('act4', 51)}
-                <small>Escolha a {i + 1}ª criatura</small>
+                <small>
+                  {tr('Escolha a')} {i + 1}
+                  {tr('ª criatura')}
+                </small>
               </div>
             )
           })}
           {art('act8', 40)}
         </div>
         <div className="nestHint" role="status">
-          {short.length && !blocked
-            ? 'Alimentos insuficientes. Colha na fazenda.'
-            : reason || 'Par compatível · Formação em ' + secs(formTime)}
+          {tr(
+            short.length && !blocked
+              ? 'Alimentos insuficientes. Colha na fazenda.'
+              : reason || 'Par compatível · Formação em ' + secs(formTime),
+          )}
         </div>
         {blocked ? (
           <button className="forge" onClick={() => open('Incubadora')}>
-            Ver fila de ovos
+            {tr('Ver fila de ovos')}
           </button>
         ) : (
           <button className="forge" disabled={!!reason || busy} onClick={breed}>
-            {art('act8', 30)}Cruzar {art('u0', 24)}
+            {art('act8', 30)}
+            {tr('Cruzar')} {art('u0', 24)}
             {breedCost}
           </button>
         )}
@@ -136,14 +146,12 @@ export function Sanctuary({
           parents[0].species !== parents[1].species &&
           parents.every((p) => p.level >= adultLevel) && (
             <details>
-              <summary>Chances das espécies</summary>
-              {odds(parents[0].species, parents[1].species, parents[0].level + parents[1].level).map(
-                (o) => (
-                  <div key={o.i} className="record">
-                    {names[o.i]} <b>{(100 * o.p).toFixed(2).replace('.', ',')}%</b>
-                  </div>
-                ),
-              )}
+              <summary>{tr('Chances das espécies')}</summary>
+              {odds(parents[0].species, parents[1].species, parents[0].level + parents[1].level).map((o) => (
+                <div key={o.i} className="record">
+                  {names[o.i]} <b>{(100 * o.p).toFixed(2).replace('.', ',')}%</b>
+                </div>
+              ))}
             </details>
           )}
         <div className="nursery">
@@ -160,7 +168,7 @@ export function Sanctuary({
               >
                 {art(sprite(p.species, p.level), 62)}
                 <span>{p.nickname || names[p.species]}</span>
-                <small>{away ? 'Em expedição' : !homed ? 'Escolher lar' : 'Nv. ' + p.level}</small>
+                <small>{tr(away ? 'Em expedição' : !homed ? 'Escolher lar' : 'Nv. ' + p.level)}</small>
                 {active && <i>{art('act14', 21)}</i>}
               </button>
             )

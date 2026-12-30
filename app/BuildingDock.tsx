@@ -1,4 +1,8 @@
 'use client'
+import { tr, locale } from '../game/i18n'
+import { url as asset } from '../game/media'
+import { later, cancel } from '../game/clock'
+import { quality, dust } from '../game/quality'
 import { descriptions } from '../game/market'
 import { useRef, useLayoutEffect, useState, type CSSProperties, type RefObject } from 'react'
 import {
@@ -34,7 +38,7 @@ type Props = {
   open: (v: string) => void
   engine: RefObject<Scene | null>
 }
-const fmt = (n: number) => n.toLocaleString('pt-BR')
+const fmt = (n: number) => n.toLocaleString(locale())
 const themes = [
   '#106346',
   '#a72410',
@@ -51,6 +55,7 @@ const themes = [
 ]
 const portrait = (b: Building) => (b.kind < 3 ? 'r' + b.element : tileArt(b))
 export function Amount({ value, still }: { value: number; still: boolean }) {
+  const region = locale()
   const display = useRef(value),
     text = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
@@ -58,29 +63,30 @@ export function Amount({ value, still }: { value: number; still: boolean }) {
     const from = display.current,
       begin = performance.now() + (value > from ? 430 : 0)
     const draw = (t: number) => {
-      const f = still || value === from ? 1 : Math.max(0, Math.min(1, (t - begin) / 670))
+      const f =
+        !quality.animations || still || value === from ? 1 : Math.max(0, Math.min(1, (t - begin) / 670))
       display.current = Math.round(from + (value - from) * f * (2 - f))
-      if (text.current) text.current.textContent = fmt(display.current)
-      if (f < 1) frame = requestAnimationFrame(draw)
+      if (text.current) text.current.textContent = display.current.toLocaleString(region)
+      if (f < 1) frame = later(draw)
     }
     draw(performance.now())
-    return () => cancelAnimationFrame(frame)
-  }, [value, still])
+    return () => cancel(frame)
+  }, [value, still, region])
   return <span ref={text} aria-label={fmt(value)} />
 }
 function Model({ b }: { b: Building }) {
   return (
     <div className={'modelArt' + (b.kind === 3 ? ' farmArt' : '')}>
       <img
-        src={'/art/' + tileArt(b) + '.webp'}
-        alt={label(b) + ' nível ' + b.level}
+        src={asset(tileArt(b))}
+        alt={tr(label(b) + ' nível ' + b.level)}
         style={{ transform: 'translate(-50%,-' + anchor(b) * 100 + '%)' }}
       />
       {additions(b).map((a, i) => (
         <img
           key={i}
           alt=""
-          src={'/art/' + a.k + '.webp'}
+          src={asset(a.k)}
           style={{
             width: a.w * 100 + '%',
             left: (0.5 + a.x) * 100 + '%',
@@ -110,9 +116,9 @@ function Seal({
     <button className={'seal' + (value !== undefined ? ' treasure' : '')} disabled={disabled} onClick={use}>
       <span>
         {art(icon, 58)}
-        {value !== undefined && <b>{typeof value === 'number' ? fmt(value) : value}</b>}
+        {value !== undefined && <b>{tr(typeof value === 'number' ? fmt(value) : value)}</b>}
       </span>
-      {name}
+      {tr(name)}
     </button>
   )
 }
@@ -192,23 +198,32 @@ function Contents({
     habitat ? (
       <>
         <span>
-          {capacity(a)} {capacity(a) === 1 ? 'vaga' : 'vagas'}
+          {capacity(a)} {tr(capacity(a) === 1 ? 'vaga' : 'vagas')}
         </span>
-        <strong>{fmt(hourly(a))} ouro/h</strong>
-        <span>Armazena {storage}</span>
+        <strong>
+          {fmt(hourly(a))} {tr('ouro/h')}
+        </strong>
+        <span>
+          {tr('Armazena')} {storage}
+        </span>
       </>
     ) : (
       <>
-        <span>1 cultivo</span>
-        <strong>{a.level}× alimentos</strong>
-        <span>{crops[0].yield * a.level} por safra solar</span>
+        <span>{tr('1 cultivo')}</span>
+        <strong>
+          {a.level}
+          {tr('× alimentos')}
+        </strong>
+        <span>
+          {crops[0].yield * a.level} {tr('por safra solar')}
+        </span>
       </>
     )
   return (
     <section
       className={'dock' + (!live ? ' leaving' : '') + (still ? ' quiet' : '')}
       data-el={element}
-      aria-label={label(b)}
+      aria-label={tr(label(b))}
       inert={!live}
       ref={box}
       style={
@@ -221,20 +236,22 @@ function Contents({
       <div className="dockInner">
         <div className="enamel">
           <div className="motes" aria-hidden="true">
-            {Array.from({ length: 11 }, (_, i) => (
+            {Array.from({ length: dust(11) }, (_, i) => (
               <i key={i} style={{ left: ((i * 31) % 100) + '%', animationDelay: -i * 0.61 + 's' }} />
             ))}
           </div>
           {view ? (
-            <button aria-label="Voltar à construção" onClick={() => show('')}>
+            <button aria-label={tr('Voltar à construção')} onClick={() => show('')}>
               {art('act13', 36)}
             </button>
           ) : (
             art(portrait(b), 55)
           )}
-          <h2>{view || label(b)}</h2>
-          <b>Nv. {b.level}</b>
-          <button aria-label="Fechar seleção" onClick={close}>
+          <h2>{tr(view || label(b))}</h2>
+          <b>
+            {tr('Nv.')} {b.level}
+          </b>
+          <button aria-label={tr('Fechar seleção')} onClick={close}>
             {art('act12', 35)}
           </button>
         </div>
@@ -243,33 +260,35 @@ function Contents({
             <>
               {habitat ? (
                 <div className="metrics">
-                  <span aria-label="Criaturas e capacidade">
+                  <span aria-label={tr('Criaturas e capacidade')}>
                     {art('act4', 22)}
                     {pets.length} / {capacity(b)}
                   </span>
-                  <span aria-label="Ouro e armazenamento" className="storage">
+                  <span aria-label={tr('Ouro e armazenamento')} className="storage">
                     {art('act10', 25)}
                     {amount} / {storage}
                     <i style={{ width: (100 * amount) / storage + '%' }} />
                   </span>
-                  <span aria-label="Produção de ouro por hora">
+                  <span aria-label={tr('Produção de ouro por hora')}>
                     {art('act11', 22)}
                     {fmt(hourly(b))}/h
                   </span>
                 </div>
               ) : (
                 <div className="purpose">
-                  {farm
-                    ? plant
-                      ? plant.name +
-                        ' · ' +
-                        plant.yield * b.level +
-                        ' alimentos · ' +
-                        (amount ? 'Colha agora' : secs(end - now))
-                      : 'Terra pronta para plantar'
-                    : b.kind === 4
-                      ? s.eggs.length + (s.eggs.length === 1 ? ' ovo' : ' ovos')
-                      : description}
+                  {tr(
+                    farm
+                      ? plant
+                        ? plant.name +
+                          ' · ' +
+                          plant.yield * b.level +
+                          ' alimentos · ' +
+                          (amount ? 'Colha agora' : secs(end - now))
+                        : 'Terra pronta para plantar'
+                      : b.kind === 4
+                        ? s.eggs.length + (s.eggs.length === 1 ? ' ovo' : ' ovos')
+                        : description,
+                  )}
                 </div>
               )}
               <div className="actions">
@@ -321,32 +340,43 @@ function Contents({
           ) : view === 'Criaturas' ? (
             <>
               <div className="purpose">
-                {label(b)} · {pets.length} de {capacity(b)} vagas ocupadas
+                {tr(label(b))} · {pets.length} {tr('de')} {capacity(b)} {tr('vagas ocupadas')}
               </div>
               <div className="residents">
                 {pets.map((a) => (
                   <button key={a.id} onClick={() => care(a.id)}>
                     {art(sprite(a.species, a.level), 65)}
                     <span>{a.nickname || names[a.species]}</span>
-                    <b>Cuidar</b>
+                    <b>{tr('Cuidar')}</b>
                   </button>
                 ))}
-                {!first && <p>Leve uma criatura de {el[element]} para este habitat pela tela de cuidados.</p>}
+                {!first && (
+                  <p>
+                    {tr('Leve uma criatura de')} {tr(el[element])}{' '}
+                    {tr('para este habitat pela tela de cuidados.')}
+                  </p>
+                )}
               </div>
             </>
           ) : view === 'Informações' ? (
             <div className="loreDock">
               {art(portrait(b), 68)}
               <div>
-                <strong>{habitat ? description : label(b)}</strong>
-                <p>{habitat ? 'Recebe criaturas do elemento ' + el[b.element!] + '.' : description}</p>
+                <strong>{tr(habitat ? description : label(b))}</strong>
+                <p>{tr(habitat ? 'Recebe criaturas do elemento ' + el[b.element!] + '.' : description)}</p>
                 {habitat && (
                   <p>
-                    Gera {(hourly(b) * interval) / 3600000} de ouro a cada {interval / 1000} s. Ao atingir{' '}
-                    {storage}, colete para retomar a produção.
+                    {tr('Gera')} {(hourly(b) * interval) / 3600000} {tr('de ouro a cada')} {interval / 1000}{' '}
+                    {tr('s. Ao atingir')} {storage}
+                    {tr(', colete para retomar a produção.')}
                   </p>
                 )}
-                {farm && <p>Rendimento atual de {b.level}× por plantação.</p>}
+                {farm && (
+                  <p>
+                    {tr('Rendimento atual de')} {b.level}
+                    {tr('× por plantação.')}
+                  </p>
+                )}
               </div>
             </div>
           ) : (
@@ -355,7 +385,7 @@ function Contents({
                 {[b, ...(max ? [] : [{ ...b, level: b.level + 1 }])].map((a, i) => (
                   <div key={i}>
                     <span>
-                      {i ? 'Próximo' : 'Atual'} · Nv. {a.level}
+                      {tr(i ? 'Próximo' : 'Atual')} {tr('· Nv.')} {a.level}
                     </span>
                     <Model b={a} />
                     {stats(a)}
@@ -364,11 +394,13 @@ function Contents({
                 {!max && art('act15', 32)}
               </div>
               <div className="requirements">
-                {reason || 'Requisitos atendidos'}
-                {!max && <> · Melhoria instantânea</>}
+                {tr(reason || 'Requisitos atendidos')}
+                {!max && <> {tr('· Melhoria instantânea')}</>}
               </div>
               {!max && habitat && amount > 0 && (
-                <small>Você também recebe os {amount} de ouro armazenados.</small>
+                <small>
+                  {tr('Você também recebe os')} {amount} {tr('de ouro armazenados.')}
+                </small>
               )}
               {!max && (
                 <button
@@ -378,7 +410,8 @@ function Contents({
                     if (await upgrade(b)) show('')
                   }}
                 >
-                  {art('act14', 25)}Confirmar {art('act11', 23)}
+                  {art('act14', 25)}
+                  {tr('Confirmar')} {art('act11', 23)}
                   {fmt(price)}
                 </button>
               )}

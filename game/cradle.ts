@@ -1,3 +1,5 @@
+import { quality, options } from './quality'
+import { later, cancel, particles } from './clock'
 import { img, glow, fit, ready, rand, shadow } from './care'
 import { colors, elements, sprite, egg, tier } from './lore'
 import { flightKey, poseKey, winged } from './motion'
@@ -80,7 +82,7 @@ function aura(g: G, e: number, x: number, y: number, r: number, t: number, v: nu
       )
       g.stroke()
     }
-  for (let j = 0; j < N; j++) {
+  for (let j = 0, limit = particles(N); j < limit; j++) {
     const seed = rand(j + 11),
       u = (t * (0.38 + seed * 0.43) + rand(j + 73)) % 1,
       a = t * (1 + seed) + pi * seed,
@@ -201,24 +203,26 @@ function shell(g: G, i: number, x: number, y: number, r: number, t: number, p: n
   g.rotate(Math.sin(t * (p >= 0.75 ? 16 : 5)) * bob * (0.3 + pulse * 0.7) + extra * Math.sin(43 * t) * 0.09)
   g.translate(0, -r * 0.4)
   const tilt = Math.sin(t * 1.7) * 0.038
-  for (let row = 0; row < 18; row++) {
-    const u = row / 18
-    g.drawImage(
-      a,
-      0,
-      a.naturalHeight * u,
-      a.naturalWidth,
-      a.naturalHeight / 18,
-      w * (-0.5 + tilt * Math.sin(Math.PI * u)),
-      h * (u - 0.5),
-      w,
-      h / 18 + 0.55,
-    )
-  }
+  if (!quality.animations) g.drawImage(a, -w / 2, -h / 2, w, h)
+  else
+    for (let row = 0; row < 18; row++) {
+      const u = row / 18
+      g.drawImage(
+        a,
+        0,
+        a.naturalHeight * u,
+        a.naturalWidth,
+        a.naturalHeight / 18,
+        w * (-0.5 + tilt * Math.sin(Math.PI * u)),
+        h * (u - 0.5),
+        w,
+        h / 18 + 0.55,
+      )
+    }
   g.globalCompositeOperation = 'screen'
   glow(g, -w * 0.12 + Math.cos(t * 2) * r * 0.086, -r * 0.225, r * 0.225, '#fffce77e')
   if (p >= 0.75) {
-    g.shadowBlur = 7
+    g.shadowBlur = quality.bloom ? 7 : 0
     g.shadowColor = c
     g.lineJoin = 'round'
     for (let j = 0; j < 6; j++) {
@@ -239,7 +243,8 @@ function shell(g: G, i: number, x: number, y: number, r: number, t: number, p: n
     }
   }
   g.restore()
-  aura(g, e, x, y, r, t, k + extra, Math.floor(9 + k * 14 + extra * 16))
+  if (quality.elements && quality.particles)
+    aura(g, e, x, y, r, t, k + extra, Math.floor(9 + k * 14 + extra * 16))
 }
 function movie(g: G, b: Birth, q: Point, w: number, h: number, t: number, ms: number) {
   const { i } = b,
@@ -291,7 +296,7 @@ function movie(g: G, b: Birth, q: Point, w: number, h: number, t: number, ms: nu
     }
     aura(g, e, x, ey, r * 0.73, t, 1, 18 + tier[i] * 8)
     const asset = img(egg(i))
-    for (let j = 0; post < 1 && j < 24 + tier[i] * 13; j++) {
+    for (let j = 0, count = post < 1 ? particles(24 + tier[i] * 13) : 0; j < count; j++) {
       const angle = j * 2.4,
         speed = rand(j + 30) * 1.2 + 0.54,
         f = sat(post * 1.38 * (0.7 + speed * 0.34)),
@@ -326,7 +331,7 @@ function movie(g: G, b: Birth, q: Point, w: number, h: number, t: number, ms: nu
       }
       g.restore()
     }
-    if (tier[i] >= 2) {
+    if (quality.cinema && quality.elements && tier[i] >= 2) {
       g.save()
       g.translate(x, ey)
       g.globalCompositeOperation = 'screen'
@@ -343,7 +348,8 @@ function movie(g: G, b: Birth, q: Point, w: number, h: number, t: number, ms: nu
       g.restore()
     }
   }
-  if (Math.abs(u - 0.61) < 0.11) glow(g, x, ey, r * 1.4 * (1 - Math.abs(u - 0.61) / 0.11), '#fffeeaff')
+  if (!options.noFlash && Math.abs(u - 0.61) < 0.11)
+    glow(g, x, ey, r * 1.4 * (1 - Math.abs(u - 0.61) / 0.11), '#fffeeaff')
   g.restore()
 }
 export function drawHall(canvas: HTMLCanvasElement, state: () => Stage) {
@@ -351,12 +357,12 @@ export function drawHall(canvas: HTMLCanvasElement, state: () => Stage) {
   let frame = 0,
     last = 0
   function draw(ms: number) {
-    frame = requestAnimationFrame(draw)
+    frame = later(draw, 'Incubadora')
     const m = state()
-    if (document.hidden || ms - last < (m.still ? 80 : 30)) return
+
     last = ms
     const { w, h } = fit(canvas, g),
-      t = m.still ? 0 : ms / 1000,
+      t = m.still || !quality.animations ? 0 : ms / 1000,
       points = places(w, h)
     if (!w || !h) return
     g.clearRect(0, 0, w, h)
@@ -364,7 +370,7 @@ export function drawHall(canvas: HTMLCanvasElement, state: () => Stage) {
       movie(g, m.birth, points[m.birth.nest], w, h, t, ms)
       return
     }
-    for (let k = 0; !m.still && k < 42; k++) {
+    for (let k = 0, count = particles(42); !m.still && k < count; k++) {
       const f = (rand(k + 8) + t * (0.023 + 0.026 * rand(k + 11))) % 1
       glow(g, w * rand(k + 57) + Math.sin(k + t) * 14, (1 - f) * h, 2 + rand(k + 2) * 4, '#ffffbbda')
     }
@@ -421,6 +427,6 @@ export function drawHall(canvas: HTMLCanvasElement, state: () => Stage) {
     })
     transfer?.()
   }
-  frame = requestAnimationFrame(draw)
-  return () => cancelAnimationFrame(frame)
+  frame = later(draw, 'Incubadora')
+  return () => cancel(frame)
 }

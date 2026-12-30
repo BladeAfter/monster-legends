@@ -162,7 +162,7 @@ small {
 }
 .identity > div {
   font-weight: 700;
-  font-size: 14px;
+  font-size: calc(14px * var(--reader, 1));
 }
 .identity b {
   padding-left: 6px;
@@ -171,7 +171,7 @@ small {
 .rightCare {
   margin-left: auto;
   justify-content: flex-end;
-  font-size: 19px;
+  font-size: calc(19px * var(--reader, 1));
   gap: 11px;
 }
 .rightCare span {
@@ -497,7 +497,7 @@ small {
     gap: 2px;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    font-size: 16px;
+    font-size: calc(16px * var(--reader, 1));
   }
   .rightCare span {
     grid-column: 1/3;
@@ -509,7 +509,7 @@ small {
     height: 30px;
   }
   .identity > div {
-    font-size: 12px;
+    font-size: calc(12px * var(--reader, 1));
     gap: 4px;
   }
   .identity img {
@@ -546,7 +546,7 @@ small {
     display: none;
   }
   .spells {
-    font-size: 11px;
+    font-size: calc(11px * var(--reader, 1));
   }
   .carePanel {
     height: 124px;
@@ -584,13 +584,13 @@ small {
     height: 59px;
   }
   .careTabs button {
-    font-size: 11px;
+    font-size: calc(11px * var(--reader, 1));
   }
   .identity > button {
     font-size: 23px;
   }
   .traits {
-    font-size: 11px;
+    font-size: calc(11px * var(--reader, 1));
   }
   .careTop {
     top: 6px;
@@ -665,7 +665,7 @@ nav button,
   padding: 0 16px 0 67px;
   height: 53px;
   border-radius: 34px 15px 15px 34px;
-  font-size: 17px;
+  font-size: calc(17px * var(--reader, 1));
 }
 .player span {
   position: absolute;
@@ -706,7 +706,7 @@ nav button,
   height: 38px;
   position: relative;
   border-radius: 22px;
-  font-size: 16px;
+  font-size: calc(16px * var(--reader, 1));
   font-weight: 900;
   padding: 0 13px 0 36px;
   min-width: 98px;
@@ -742,7 +742,7 @@ nav button,
   background: #12283eea;
   border-radius: 12px;
   padding: 3px 8px;
-  font-size: 13px;
+  font-size: calc(13px * var(--reader, 1));
   margin-top: -6px;
 }
 nav,
@@ -765,7 +765,7 @@ nav button {
   padding: 0 13px 0 52px;
   height: 54px;
   border-radius: 17px;
-  font-size: 17px;
+  font-size: calc(17px * var(--reader, 1));
   min-width: 145px;
   text-shadow: 0 2px 2px #12253d;
 }
@@ -788,7 +788,7 @@ nav button:nth-child(3) {
 }
 nav button:nth-child(3) {
   height: 62px;
-  font-size: 19px;
+  font-size: calc(19px * var(--reader, 1));
   padding-left: 61px;
 }
 .cta,
@@ -814,7 +814,7 @@ nav button:nth-child(3) {
   border-radius: 20px;
   padding: 6px 13px;
   max-width: 90%;
-  font-size: 14px;
+  font-size: calc(14px * var(--reader, 1));
 }
 .mentor small {
   color: #ffdb83;
@@ -926,7 +926,7 @@ nav button:nth-child(3) {
   padding: 8px 4px;
 }
 .sizes button {
-  font-size: 14px;
+  font-size: calc(14px * var(--reader, 1));
 }
 .tabs [aria-pressed='true'] {
   background: #367c73;
@@ -955,7 +955,7 @@ nav button:nth-child(3) {
   text-align: center;
   gap: 5px;
   padding: 10px 4px;
-  font-size: 15px;
+  font-size: calc(15px * var(--reader, 1));
   white-space: normal;
 }
 .slot strong {
@@ -1038,7 +1038,7 @@ aside {
   inset: 0;
   background:
     linear-gradient(#1b325450, transparent 24%, transparent 64%, #0d1220bb),
-    url(/art/map.webp) center/100% 100%;
+    var(--art-map) center/100% 100%;
   text-align: center;
 }
 .map button {
@@ -1133,7 +1133,7 @@ aside {
 }
 .battleBottom {
   bottom: var(--bot);
-  font-size: 14px;
+  font-size: calc(14px * var(--reader, 1));
   gap: 4px;
 }
 .battleBottom > div {
@@ -1145,7 +1145,7 @@ aside {
   white-space: normal;
   gap: 2px;
   background: linear-gradient(#804832b8, #272137);
-  font-size: 14px;
+  font-size: calc(14px * var(--reader, 1));
   padding: 5px;
 }
 .battleBottom strong {
@@ -1200,7 +1200,7 @@ aside {
   .mentor {
     bottom: calc(var(--bot) + 84px);
     gap: 6px;
-    font-size: 12px;
+    font-size: calc(12px * var(--reader, 1));
   }
   .mentor img {
     width: 43px;
@@ -1212,20 +1212,20 @@ aside {
   }
   .tray > button {
     padding: 7px;
-    font-size: 14px;
+    font-size: calc(14px * var(--reader, 1));
   }
   .battleBottom button {
-    font-size: 12px;
+    font-size: calc(12px * var(--reader, 1));
   }
   .map button {
     max-width: 32%;
   }
   .map strong {
-    font-size: 13px;
+    font-size: calc(13px * var(--reader, 1));
     padding: 5px;
   }
   .battleTop {
-    font-size: 13px;
+    font-size: calc(13px * var(--reader, 1));
   }
   .battleTop button {
     padding: 6px 10px;
@@ -1235,7 +1235,7 @@ aside {
   }
   .stocks > div {
     min-width: 72px;
-    font-size: 14px;
+    font-size: calc(14px * var(--reader, 1));
   }
   .player strong {
     display: none;
@@ -1290,22 +1290,22 @@ aside {
     height: 46px;
   }
   .side span {
-    font-size: 10px;
+    font-size: calc(10px * var(--reader, 1));
     padding: 3px 5px;
   }
   .tools {
     gap: 11px;
   }
   .record {
-    font-size: 14px;
+    font-size: calc(14px * var(--reader, 1));
     gap: 5px;
     padding: 6px;
   }
   .tabs button {
-    font-size: 13px;
+    font-size: calc(13px * var(--reader, 1));
   }
   .sizes button {
-    font-size: 12px;
+    font-size: calc(12px * var(--reader, 1));
   }
   .body {
     padding: 12px;
@@ -1340,11 +1340,11 @@ aside {
     display: none;
   }
   .battleBottom {
-    font-size: 11px;
+    font-size: calc(11px * var(--reader, 1));
     gap: 0;
   }
   .battleTop {
-    font-size: 12px;
+    font-size: calc(12px * var(--reader, 1));
   }
   .battleTop button {
     padding: 5px 8px;
@@ -1383,7 +1383,7 @@ aside {
   margin: auto;
   max-width: 630px;
   padding: 12px clamp(12px, 3vw, 23px) 16px;
-  border-image: url('/art/panel.webp') 120 fill / var(--rim);
+  border-image: var(--art-panel) 12% fill / var(--rim);
   filter: drop-shadow(0 6px 8px #14244188);
   text-shadow:
     0 2px 2px #041031,
@@ -1647,7 +1647,7 @@ aside {
   flex-direction: column;
   gap: 2px;
   min-width: 82px;
-  font-size: 13px;
+  font-size: calc(13px * var(--reader, 1));
 }
 .residents button img,
 .modelArt img,
@@ -1669,7 +1669,7 @@ aside {
   gap: 15px;
   text-align: left;
   padding: 16px;
-  font-size: 14px;
+  font-size: calc(14px * var(--reader, 1));
   line-height: 1.35;
 }
 .loreDock p,
@@ -1845,7 +1845,7 @@ aside {
     height: 43px;
   }
   .seal {
-    font-size: 12px;
+    font-size: calc(12px * var(--reader, 1));
     gap: 4px;
   }
 }
@@ -1865,7 +1865,7 @@ aside {
   }
   .metrics,
   .purpose {
-    font-size: 13px;
+    font-size: calc(13px * var(--reader, 1));
   }
 }
 
@@ -1892,7 +1892,7 @@ aside {
   position: relative;
   background:
     linear-gradient(#101c3f77, #0b1c36cf 75%, #0e2545),
-    url(/art/world9.webp) center 63% / cover;
+    var(--art-world9) center 63% / cover;
   text-shadow: 0 2px 3px #140920;
 }
 .nestWallet,
@@ -1908,7 +1908,7 @@ aside {
 }
 .nestWallet {
   font-weight: 800;
-  font-size: 14px;
+  font-size: calc(14px * var(--reader, 1));
   gap: 6px;
 }
 .nestWallet button {
@@ -2026,7 +2026,7 @@ aside {
   background: none;
   box-shadow: none;
   border: none;
-  border-image: url('/art/panel.webp') 120 fill / 32px;
+  border-image: var(--art-panel) 12% fill / 32px;
   filter: drop-shadow(0 4px 4px #12223899);
   padding: 16px;
 }
@@ -2074,7 +2074,7 @@ aside {
   .tray .cta {
     padding: 6px;
     gap: 2px;
-    font-size: 13px;
+    font-size: calc(13px * var(--reader, 1));
   }
   .tray .cta > img {
     display: none;
@@ -2092,11 +2092,11 @@ aside {
     height: 47px;
   }
   .nestWallet {
-    font-size: 12px;
+    font-size: calc(12px * var(--reader, 1));
   }
   .breeding .forge {
     margin: 4px auto;
-    font-size: 14px;
+    font-size: calc(14px * var(--reader, 1));
     min-height: 37px;
   }
 }
@@ -2149,13 +2149,13 @@ aside {
 .hTemple {
   background:
     linear-gradient(#210c318c, transparent 22%, transparent 72%, #2d122941 88%, #260d28c7),
-    url(/art/dawn.webp) center/cover;
+    var(--art-dawn) center/cover;
   transition: transform 1.25s cubic-bezier(0.25, 0.12, 0.1, 1);
 }
 @media (max-aspect-ratio: 1/1) {
   .hTemple {
     background-image:
-      linear-gradient(#220e2299, transparent 24%, transparent 76%, #2d1229af), url(/art/dawn-tall.webp);
+      linear-gradient(#220e2299, transparent 24%, transparent 76%, #2d1229af), var(--art-dawn-tall);
     background-position: center 22%;
   }
 }
@@ -2290,7 +2290,7 @@ aside {
   top: var(--cap);
   left: 50%;
   transform: translateX(-50%);
-  font-size: 15px;
+  font-size: calc(15px * var(--reader, 1));
   padding: 4px 25px;
   background: #29433eeb;
 }
@@ -2368,7 +2368,7 @@ aside {
   font-size: clamp(12px, 3.2vw, 16px);
 }
 .hTimer small {
-  font-size: 12px;
+  font-size: calc(12px * var(--reader, 1));
   display: flex;
   gap: 4px;
   align-items: center;
@@ -2538,7 +2538,7 @@ aside {
   bottom: 4%;
   left: 1%;
   right: auto;
-  font-size: 18px;
+  font-size: calc(18px * var(--reader, 1));
   height: 34px;
   line-height: 31px;
   padding: 0 9px;
@@ -2703,7 +2703,7 @@ aside {
 }
 .hFuture span {
   text-align: left;
-  font-size: 12px;
+  font-size: calc(12px * var(--reader, 1));
   color: #ffeba4;
 }
 .hFuture strong {
@@ -2717,7 +2717,7 @@ aside {
 }
 .hPlace select {
   min-height: 39px;
-  font-size: 14px;
+  font-size: calc(14px * var(--reader, 1));
   width: min(290px, 100%);
 }
 .hActions {
@@ -2778,7 +2778,7 @@ aside {
     gap: 2px;
   }
   .hPoint > span {
-    font-size: 12px;
+    font-size: calc(12px * var(--reader, 1));
   }
   .hSign {
     min-height: 23px;
@@ -2797,7 +2797,7 @@ aside {
     height: 33px;
   }
   .hPlace select {
-    font-size: 13px;
+    font-size: calc(13px * var(--reader, 1));
   }
   .hActions button,
   .hPlace .hGold {
@@ -2827,16 +2827,16 @@ aside {
 @media (max-width: 357px) {
   .hCoins > span {
     gap: 1px;
-    font-size: 11px;
+    font-size: calc(11px * var(--reader, 1));
   }
   .hTitle h1 {
     font-size: 25px;
   }
   .hNav button {
-    font-size: 10px;
+    font-size: calc(10px * var(--reader, 1));
   }
   .hTimer strong {
-    font-size: 11px;
+    font-size: calc(11px * var(--reader, 1));
   }
 }
 @media (max-height: 520px) and (orientation: landscape) {
@@ -2858,7 +2858,7 @@ aside {
     margin-top: 0;
   }
   .hTitle h1 {
-    font-size: 20px;
+    font-size: calc(20px * var(--reader, 1));
   }
   .hLevel span {
     padding: 1px 12px;
@@ -2870,7 +2870,7 @@ aside {
   }
   .hNav button {
     flex-direction: row;
-    font-size: 12px;
+    font-size: calc(12px * var(--reader, 1));
   }
   .hNav img {
     width: 33px;
@@ -2878,7 +2878,7 @@ aside {
   }
   .hPoint > span {
     top: calc(64% + var(--nest) * 0.14);
-    font-size: 11px;
+    font-size: calc(11px * var(--reader, 1));
   }
   .hDetails {
     left: 55%;
@@ -2893,18 +2893,18 @@ aside {
   .hSelect {
     left: 19%;
     top: 20%;
-    font-size: 13px;
+    font-size: calc(13px * var(--reader, 1));
     padding: 2px 11px;
   }
   .hCoins > span {
-    font-size: 12px;
+    font-size: calc(12px * var(--reader, 1));
     gap: 2px;
   }
   .hCoins img {
     width: 20px;
   }
   .hStats {
-    font-size: 11px;
+    font-size: calc(11px * var(--reader, 1));
   }
 }
 
@@ -2912,12 +2912,12 @@ aside {
 .league {
   background:
     linear-gradient(#2109219c, transparent 28%, #270d1e35 60%, #13071cbf),
-    url(/art/bazaar.webp) center/cover #351832;
+    var(--art-bazaar) center/cover #351832;
   display: flex;
   flex-direction: column;
 }
 .league {
-  background-image: linear-gradient(#2109219c, transparent 28%, #13071cbf), url(/art/coliseu.webp);
+  background-image: linear-gradient(#2109219c, transparent 28%, #13071cbf), var(--art-coliseu);
 }
 .awning {
   display: flex;
@@ -2991,7 +2991,7 @@ aside {
   padding: 7px 11px;
   min-height: 67px;
   flex: 0 0 clamp(67px, 9vh, 88px);
-  font-size: 16px;
+  font-size: calc(16px * var(--reader, 1));
   gap: 8px;
   text-align: left;
   white-space: normal;
@@ -3040,7 +3040,7 @@ aside {
 .subCategories button {
   min-height: 42px;
   padding: 5px 14px;
-  font-size: 15px;
+  font-size: calc(15px * var(--reader, 1));
   text-transform: capitalize;
 }
 .marketFront {
@@ -3073,7 +3073,7 @@ aside {
   padding: 4%;
   background:
     linear-gradient(90deg, #1c0d38ed, transparent 75%),
-    url(/art/feature.webp) 63% 46% / cover;
+    var(--art-feature) 63% 46% / cover;
 }
 .marketHero h2 {
   font-size: clamp(34px, 5vw, 66px);
@@ -3110,7 +3110,7 @@ aside {
   min-height: 166px;
   background:
     linear-gradient(110deg, #4d1442cf, #231334ea),
-    url(/art/coliseu.webp) center/cover;
+    var(--art-coliseu) center/cover;
   padding: 14px;
   gap: 18px;
 }
@@ -3192,7 +3192,7 @@ aside {
 }
 .grade {
   color: var(--edge, #ffdc7e);
-  font-size: 14px;
+  font-size: calc(14px * var(--reader, 1));
   border-radius: 18px;
   background: #281027a6;
   padding: 4px 10px;
@@ -3322,7 +3322,7 @@ aside {
 .ligaTeam button {
   flex-direction: column;
   padding: 6px;
-  font-size: 13px;
+  font-size: calc(13px * var(--reader, 1));
   border: 2px solid transparent;
   border-radius: 25px;
 }
@@ -3343,7 +3343,7 @@ aside {
     width: 174px;
   }
   .souk button {
-    font-size: 14px;
+    font-size: calc(14px * var(--reader, 1));
     grid-template-columns: 40px minmax(0, 1fr);
   }
   .souk img {
@@ -3383,7 +3383,7 @@ aside {
   }
   .awning .hCoins b {
     min-width: 16px;
-    font-size: 13px;
+    font-size: calc(13px * var(--reader, 1));
     line-height: 16px;
   }
   .stalls {
@@ -3453,7 +3453,7 @@ aside {
     height: clamp(104px, 31vw, 160px);
   }
   .grade {
-    font-size: 12px;
+    font-size: calc(12px * var(--reader, 1));
   }
   .pedestal {
     height: clamp(132px, 39vw, 195px);
@@ -3466,7 +3466,7 @@ aside {
     border-radius: 18px;
   }
   .marketHero {
-    font-size: 14px;
+    font-size: calc(14px * var(--reader, 1));
     min-height: 206px;
     height: 30dvh;
   }
@@ -3474,7 +3474,7 @@ aside {
     padding: 8px;
     min-height: 134px;
     gap: 6px;
-    font-size: 14px;
+    font-size: calc(14px * var(--reader, 1));
   }
   .marketRibbon img {
     max-width: 24%;
@@ -3484,13 +3484,13 @@ aside {
     font-size: 24px;
   }
   .marketRibbon small {
-    font-size: 11px;
+    font-size: calc(11px * var(--reader, 1));
   }
   .inspection {
     top: calc(var(--top) + 81px);
   }
   .subCategories button {
-    font-size: 13px;
+    font-size: calc(13px * var(--reader, 1));
     padding: 4px 7px;
   }
 }
@@ -3511,5 +3511,4 @@ aside {
     padding-top: 0;
   }
 }
-
 #game { width: 100%; height: 100%; }

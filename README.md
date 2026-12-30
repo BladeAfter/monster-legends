@@ -1,6 +1,6 @@
 # Mythic Origins
 
-Jogo de criaturas e ilhas para o Telegram Mini App, com interface em português. O projeto inclui o código-fonte React e TypeScript, a renderização em Canvas 2.5D, as artes e os sons, o Worker de autenticação e jogo, o esquema Cloudflare D1 e os testes.
+Jogo de criaturas e ilhas para o Telegram Mini App, com interface em 16 idiomas. O projeto inclui o código-fonte React e TypeScript, a renderização em Canvas 2.5D, as artes e os sons, o Worker de autenticação e jogo, o esquema Cloudflare D1 e os testes.
 
 ## Jogar no computador
 
@@ -21,6 +21,18 @@ A prévia local funciona apenas em 127.0.0.1. Ela assina uma sessão de desenvol
 - `npm test` verifica o TypeScript, compila, executa os testes de regras e de artes e chama o Worker com sessões assinadas de teste em SQLite temporário.
 - `app/` contém as telas e os controles. O motor, as regras e as animações ficam em `game/`, os arquivos visuais e os sons em `public/art/`.
 - `server/worker.ts` valida a assinatura e as transações. Os saldos, os ovos e as batalhas ficam no banco.
+
+## Idiomas e desempenho
+
+Abra **Configurações → Idioma** ou use `?idioma=1`. Novas contas começam em inglês. A escolha fica no registro do jogador no servidor. Preferências antigas de português e inglês continuam válidas.
+
+O jogo inclui inglês, português do Brasil, espanhol, russo, francês, alemão, italiano, turco, árabe, hindi, indonésio, vietnamita, tailandês, japonês, coreano e chinês simplificado. Os nomes próprios e os identificadores de jogo permanecem iguais. O árabe usa leitura da direita para a esquerda.
+
+As mensagens em português são as chaves de tradução. Ao adicionar um texto, use `tr()` na apresentação e atualize os catálogos em `game/locales`. O inglês é o idioma de reserva. Os demais pacotes de idioma são carregados sob demanda. Rode `node --test tests/i18n.test.mjs` para conferir as chaves e os números das regras.
+
+**Configurações → Gráficos** permite ajustar qualidade e efeitos. O parâmetro `?leve=1` ativa o perfil mínimo, 15 FPS e economia extrema de dados neste dispositivo. O build gera variantes de textura a partir dos originais. O cache de arte não guarda dados das contas.
+
+Após o build, `node scripts/slow.mjs` mede a transferência local de uma amostra de arquivos iniciais, incluindo código, estilos e imagens menores, com quatro perfis de rede. Também verifica a repetição de uma requisição interrompida com a mesma chave. O tempo total até a ilha ficar jogável depende ainda da rede, do servidor e do aparelho.
 
 ## Configurar o bot de homologação
 

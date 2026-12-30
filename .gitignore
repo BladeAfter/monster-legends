@@ -10,3 +10,5 @@ dist/
 *.log
 .DS_Store
 coverage/
+
+/public/art/*.q[0-4].webp

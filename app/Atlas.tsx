@@ -1,4 +1,6 @@
 'use client'
+import { tr } from '../game/i18n'
+import { url as asset } from '../game/media'
 import { useRef, useState, useEffect, type ReactNode } from 'react'
 import { Realm, Actor, Tabs, type RealmProps } from './Realm'
 import { art } from './Care'
@@ -97,7 +99,7 @@ function Pan({ bg, children }: { bg: string; children: ReactNode }) {
       <div
         className="chart"
         style={{
-          backgroundImage: 'url(/art/' + bg + '.webp)',
+          backgroundImage: 'url(' + asset(bg) + ')',
           transform: 'translate(' + eye.x + 'px,' + eye.y + 'px) scale(' + eye.z + ')',
         }}
       >
@@ -105,10 +107,10 @@ function Pan({ bg, children }: { bg: string; children: ReactNode }) {
         <div className="veilCloud" />
       </div>
       <div className="mapZoom">
-        <button aria-label="Ampliar mapa" onClick={() => zoom(1.35)}>
+        <button aria-label={tr('Ampliar mapa')} onClick={() => zoom(1.35)}>
           +
         </button>
-        <button aria-label="Afastar mapa" onClick={() => zoom(0.74)}>
+        <button aria-label={tr('Afastar mapa')} onClick={() => zoom(0.74)}>
           −
         </button>
       </div>
@@ -132,11 +134,11 @@ export function Atlas(p: RealmProps & { travel?: boolean; expand: (n: number) =>
   return (
     <Realm
       {...p}
-      title={travel ? 'Expedições' : 'Arquipélago'}
+      title={tr(travel ? 'Expedições' : 'Arquipélago')}
       bg={bg}
       back={close}
       right={
-        <button className="medal" aria-label="Academia" onClick={() => open('Academia')}>
+        <button className="medal" aria-label={tr('Academia')} onClick={() => open('Academia')}>
           {art('u8', 34)}
         </button>
       }
@@ -186,9 +188,9 @@ export function Atlas(p: RealmProps & { travel?: boolean; expand: (n: number) =>
             >
               {art(travel ? ['r0', 'r8', 'r1', 'r5', 'r9'][k] : k ? 'act9' : 'b3', k === i ? 54 : 39)}
               <b>
-                {v}
+                {tr(v)}
                 <small>
-                  {travel ? (k ? durations[k] / 60 + ' h' : '30 min') : k ? 'Selada' : 'Meu reino'}
+                  {tr(travel ? (k ? durations[k] / 60 + ' h' : '30 min') : k ? 'Selada' : 'Meu reino')}
                 </small>
               </b>
             </button>
@@ -212,11 +214,12 @@ export function Atlas(p: RealmProps & { travel?: boolean; expand: (n: number) =>
       </Pan>
       {i < 0 ? (
         <div className="legend">
-          {travel ? 'Escolha o destino da sua expedição' : 'Toque em uma ilha para explorar'}
+          {tr(travel ? 'Escolha o destino da sua expedição' : 'Toque em uma ilha para explorar')}
           <div className="row">
             {!travel && (
               <button className="sealBtn" onClick={() => open('Expedições')}>
-                {art('u6', 31)}Expedições
+                {art('u6', 31)}
+                {tr('Expedições')}
               </button>
             )}
             <button className="sealBtn bronze" onClick={() => open('Codex Mythica')}>
@@ -227,26 +230,27 @@ export function Atlas(p: RealmProps & { travel?: boolean; expand: (n: number) =>
       ) : (
         <div className="drawer" key={i}>
           {!trip && (
-            <button className="dismiss" aria-label="Fechar destino" onClick={() => choose(-1)}>
+            <button className="dismiss" aria-label={tr('Fechar destino')} onClick={() => choose(-1)}>
               {art('act12', 35)}
             </button>
           )}
-          <h2>{data[i]}</h2>
+          <h2>{tr(data[i])}</h2>
           {!travel ? (
             i ? (
-              <p>Território selado · Ainda indisponível</p>
+              <p>{tr('Território selado · Ainda indisponível')}</p>
             ) : (
               <>
                 <small>
-                  {s.buildings.filter((t) => t.kind !== 10).length} construções · {s.animals.length} criaturas
-                  · {free} células livres
+                  {s.buildings.filter((t) => t.kind !== 10).length} {tr('construções ·')} {s.animals.length}{' '}
+                  {tr('criaturas ·')} {free} {tr('células livres')}
                 </small>
                 <div className="row">
                   <button className="sealBtn bronze" onClick={p.visit}>
-                    Ver minha vila
+                    {tr('Ver minha vila')}
                   </button>
                   <button className="sealBtn" onClick={() => p.expand(-1)}>
-                    {art('u5', 34)}Expandir
+                    {art('u5', 34)}
+                    {tr('Expandir')}
                   </button>
                 </div>
               </>
@@ -255,7 +259,7 @@ export function Atlas(p: RealmProps & { travel?: boolean; expand: (n: number) =>
             <>
               <div className="row">
                 {art('act9', 24)}
-                {i ? durations[i] / 60 + ' h' : '30 min'}
+                {tr(i ? durations[i] / 60 + ' h' : '30 min')}
                 {art('u0', 25)}
                 {140 * (i + 1)}
                 {art('u1', 24)}
@@ -269,7 +273,7 @@ export function Atlas(p: RealmProps & { travel?: boolean; expand: (n: number) =>
                     {a?.nickname || names[a!.species]} · {Math.floor(progress * 100)}%
                   </h3>
                   <progress max={1} value={progress} />
-                  <p>{progress === 1 ? 'De volta ao reino!' : r.story[Math.floor(3 * progress)]}</p>
+                  <p>{tr(progress === 1 ? 'De volta ao reino!' : r.story[Math.floor(3 * progress)])}</p>
                   <button
                     className="sealBtn"
                     disabled={busy || progress < 1}
@@ -288,9 +292,11 @@ export function Atlas(p: RealmProps & { travel?: boolean; expand: (n: number) =>
                     }}
                   >
                     {art('act10', 34)}
-                    {progress === 1
-                      ? 'Abrir tesouro'
-                      : new Date(Math.max(0, trip.until - now)).toISOString().slice(11, 19)}
+                    {tr(
+                      progress === 1
+                        ? 'Abrir tesouro'
+                        : new Date(Math.max(0, trip.until - now)).toISOString().slice(11, 19),
+                    )}
                   </button>
                 </>
               ) : (
@@ -305,17 +311,17 @@ export function Atlas(p: RealmProps & { travel?: boolean; expand: (n: number) =>
                       >
                         <Actor i={t.species} l={t.level} still={still} />
                         <b>{t.nickname || names[t.species]}</b>
-                        <small>{!t.home ? 'Sem habitat' : form(t.level) + ' · Nv. ' + t.level}</small>
+                        <small>{tr(!t.home ? 'Sem habitat' : form(t.level) + ' · Nv. ' + t.level)}</small>
                         <small>
-                          {el[elements[t.species][0]]} · {rarities[tier[t.species]]}
+                          {tr(el[elements[t.species][0]])} · {tr(rarities[tier[t.species]])}
                         </small>
-                        <small>{resonance(t.species, i) ? 'Afinidade alta' : 'Afinidade neutra'}</small>
+                        <small>{tr(resonance(t.species, i) ? 'Afinidade alta' : 'Afinidade neutra')}</small>
                       </button>
                     ))}
                   </div>
                   <small>
-                    Fora da arena e do santuário até a coleta. {+(eggChance[i] * 100).toFixed(1)}% de chance
-                    de ovo se houver espaço.
+                    {tr('Fora da arena e do santuário até a coleta.')} {+(eggChance[i] * 100).toFixed(1)}
+                    {tr('% de chance de ovo se houver espaço.')}
                   </small>
                   <button
                     className="sealBtn"
@@ -327,7 +333,8 @@ export function Atlas(p: RealmProps & { travel?: boolean; expand: (n: number) =>
                       }
                     }}
                   >
-                    {art('u6', 32)}Iniciar expedição
+                    {art('u6', 32)}
+                    {tr('Iniciar expedição')}
                   </button>
                 </>
               )}
@@ -338,18 +345,18 @@ export function Atlas(p: RealmProps & { travel?: boolean; expand: (n: number) =>
       {prize.length > 0 && (
         <button className="treasure" onClick={() => win([])}>
           {art('coins3', 173)}
-          <h2>Tesouro da expedição</h2>
+          <h2>{tr('Tesouro da expedição')}</h2>
           <div className="row">
             {prize.map((v, k) =>
               k === 3 && v < 0 ? null : (
                 <div key={k}>
                   {art(['u0', 'u1', 'j2', egg(v)][k], 55)}
-                  {k < 3 ? '+' + v : 'Ovo'}
+                  {tr(k < 3 ? '+' + v : 'Ovo')}
                 </div>
               ),
             )}
           </div>
-          Continuar
+          {tr('Continuar')}
         </button>
       )}
     </Realm>
@@ -392,18 +399,21 @@ export function Codex(p: RealmProps & { first?: number }) {
   return (
     <Realm
       {...p}
-      title="Codex Mythica"
+      title={tr('Codex Mythica')}
       bg="library"
       back={close}
       right={
-        <button className="medal" aria-label="Abrir academia" onClick={() => open('Academia')}>
+        <button className="medal" aria-label={tr('Abrir academia')} onClick={() => open('Academia')}>
           {art('act3', 30)}
         </button>
       }
     >
       <div className="realmScroll codex" key={tab}>
         {tab === 0 && p.first === i && i !== undefined && (
-          <div className="ribbon">{art('act14', 28)}Nova espécie descoberta</div>
+          <div className="ribbon">
+            {art('act14', 28)}
+            {tr('Nova espécie descoberta')}
+          </div>
         )}
         {tab === 0 && (
           <>
@@ -411,34 +421,35 @@ export function Codex(p: RealmProps & { first?: number }) {
               {['Todas', ...el, 'Híbridas'].map((v, k) => (
                 <button key={v} aria-pressed={e === k - 1} onClick={() => element(k - 1)}>
                   {art(k === 0 ? 'u8' : k === 13 ? 'j2' : 'r' + (k - 1), 39)}
-                  {v}
+                  {tr(v)}
                 </button>
               ))}
             </div>
             <div className="row filters">
-              <button onClick={() => rare(((r + 2) % 8) - 1)}>{rarities[r] || 'Raridade'}</button>
+              <button onClick={() => rare(((r + 2) % 8) - 1)}>{tr(rarities[r] || 'Raridade')}</button>
               <button onClick={() => filter(((age + 2) % 4) - 1)}>
-                {age < 0 ? 'Evolução' : form([1, 3, 6][age])}
+                {tr(age < 0 ? 'Evolução' : form([1, 3, 6][age]))}
               </button>
               <button onClick={() => show((status + 1) % 3)}>
-                {['Todas', 'Descobertas', 'Seladas'][status]}
+                {tr(['Todas', 'Descobertas', 'Seladas'][status])}
               </button>
             </div>
             {i === undefined ? (
-              <p>Nenhuma página corresponde aos filtros.</p>
+              <p>{tr('Nenhuma página corresponde aos filtros.')}</p>
             ) : (
               <div className="folio" key={i}>
                 <div className="row">
-                  <button aria-label="Anterior" onClick={() => turn(-1)}>
+                  <button aria-label={tr('Anterior')} onClick={() => turn(-1)}>
                     {art('act13', 42)}
                   </button>
                   <div>
                     <small>
-                      {list.indexOf(i) + 1} de {list.length} · {known ? rarities[tier[i]] : 'Selo ancestral'}
+                      {list.indexOf(i) + 1} {tr('de')} {list.length} ·{' '}
+                      {tr(known ? rarities[tier[i]] : 'Selo ancestral')}
                     </small>
-                    <h2>{known ? names[i] : 'Espécie desconhecida'}</h2>
+                    <h2>{tr(known ? names[i] : 'Espécie desconhecida')}</h2>
                   </div>
-                  <button aria-label="Próxima" onClick={() => turn(1)}>
+                  <button aria-label={tr('Próxima')} onClick={() => turn(1)}>
                     {art('act15', 42)}
                   </button>
                 </div>
@@ -449,32 +460,32 @@ export function Codex(p: RealmProps & { first?: number }) {
                   {known ? (
                     <>
                       <b>
-                        {familyName(i)} · {elements[i].map((e) => el[e]).join(' / ')}
+                        {tr(familyName(i))} · {tr(elements[i].map((e) => el[e]).join(' / '))}
                       </b>
                       <div className="row forms">
                         {[1, 3, 6].map((l, k) => (
                           <button key={k} aria-pressed={k === j} onClick={() => formAt(k)}>
                             {art(sprite(i, l), 49)}
                             <small>
-                              {form(l)}
-                              {growth[i] >= k ? ' ✓' : ' · Prévia'}
+                              {tr(form(l))}
+                              {tr(growth[i] >= k ? ' ✓' : ' · Prévia')}
                             </small>
                           </button>
                         ))}
                       </div>
-                      <p>{lives[i]}</p>
-                      <b>{skills[i].join(' · ')}</b>
+                      <p>{tr(lives[i])}</p>
+                      <b>{tr(skills[i].join(' · '))}</b>
                       <div className="row">
                         {params(i, lv).map((v, k) => (
-                          <span key={k} title={['Vida', 'Ataque', 'Defesa', 'Velocidade', 'Crítico'][k]}>
+                          <span key={k} title={tr(['Vida', 'Ataque', 'Defesa', 'Velocidade', 'Crítico'][k])}>
                             {art('k' + k, 22)}
                             {v}
-                            {k === 4 ? '%' : ''}
+                            {tr(k === 4 ? '%' : '')}
                           </span>
                         ))}
                       </div>
                       <small>
-                        Mercado · {market[i]} ouro · Cruzamento
+                        {tr('Mercado ·')} {market[i]} {tr('ouro · Cruzamento')}
                         {s.genes
                           .filter((z) => z.endsWith('=' + i))
                           .map(
@@ -490,16 +501,22 @@ export function Codex(p: RealmProps & { first?: number }) {
                       {regions
                         .filter((v) => v.egg === i)
                         .map((v) => (
-                          <small key={v.name}>Expedição · {v.name}</small>
+                          <small key={v.name}>
+                            {tr('Expedição ·')} {tr(v.name)}
+                          </small>
                         ))}
                     </>
                   ) : (
                     <>
                       {art('j2', 54)}
-                      <h3>Um vestígio de {el[elements[i][0]]}</h3>
+                      <h3>
+                        {tr('Um vestígio de')} {tr(el[elements[i][0]])}
+                      </h3>
                       <p>
-                        {regions.find((v) => v.egg === i)?.name ||
-                          'Procure um ovo desse elemento ou cruze duas espécies adultas.'}
+                        {tr(
+                          regions.find((v) => v.egg === i)?.name ||
+                            'Procure um ovo desse elemento ou cruze duas espécies adultas.',
+                        )}
                       </p>
                     </>
                   )}
@@ -510,7 +527,7 @@ export function Codex(p: RealmProps & { first?: number }) {
               {list.map((n) => (
                 <button
                   key={n}
-                  aria-label={seen.includes(n) ? names[n] : 'Selada ' + (n + 1)}
+                  aria-label={tr(seen.includes(n) ? names[n] : 'Selada ' + (n + 1))}
                   className={seen.includes(n) ? '' : 'secret'}
                   onClick={() => {
                     page(n)
@@ -533,11 +550,11 @@ export function Codex(p: RealmProps & { first?: number }) {
               <strong>{total}%</strong>
             </button>
             <h2>
-              {seen.length} de {names.length} espécies
+              {seen.length} {tr('de')} {names.length} {tr('espécies')}
             </h2>
             <p>
-              {names.length - seen.length} seladas · {growth.reduce((a, b) => a + b + 1, 0)} formas
-              registradas
+              {names.length - seen.length} {tr('seladas ·')} {growth.reduce((a, b) => a + b + 1, 0)}{' '}
+              {tr('formas registradas')}
             </p>
             <div className="scrollStrip honors">
               {milestones.map(([n, g], k) => (
@@ -552,9 +569,9 @@ export function Codex(p: RealmProps & { first?: number }) {
                   }}
                 >
                   {art('coins' + (k + 1), 85)}
-                  {n} espécies
+                  {n} {tr('espécies')}
                   <small>
-                    {s.claims.includes(k) ? 'Resgatado' : seen.length >= n ? 'Resgatar' : 'Selado'} · {g}
+                    {tr(s.claims.includes(k) ? 'Resgatado' : seen.length >= n ? 'Resgatar' : 'Selado')} · {g}
                   </small>
                 </button>
               ))}
@@ -563,7 +580,7 @@ export function Codex(p: RealmProps & { first?: number }) {
               {rarities.map((v, k) => (
                 <div key={k}>
                   {art('r' + (k + 2), 40)}
-                  <small>{v}</small>
+                  <small>{tr(v)}</small>
                   {pct(tier.flatMap((t, i) => (t === k ? [i] : [])))}
                 </div>
               ))}
@@ -578,7 +595,7 @@ export function Codex(p: RealmProps & { first?: number }) {
                 <div className="thematic" key={title}>
                   <b>
                     {art('r' + k, 42)}
-                    {title} · {pct(ids)}
+                    {tr(title)} · {tr(pct(ids))}
                   </b>
                   <div className="row">
                     {ids.map((n) => (
@@ -617,7 +634,10 @@ export function Codex(p: RealmProps & { first?: number }) {
       {gain > 0 && (
         <button className="treasure" onClick={() => give(0)}>
           {art('coins3', 188)}
-          <h2>+{gain} ouro</h2>Continuar
+          <h2>
+            +{gain} {tr('ouro')}
+          </h2>
+          {tr('Continuar')}
         </button>
       )}
     </Realm>

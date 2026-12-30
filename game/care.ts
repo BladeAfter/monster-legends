@@ -5,84 +5,77 @@ import { roam, isDragon, winged, flightKey, poseKey } from './motion'
 import { rig } from './rig'
 import { stage, sprite, colors, elements } from './lore'
 import type { Pos } from './island'
-const cache = new Map<string, HTMLImageElement>()
-export const ready = (a: HTMLImageElement) => a.complete && a.naturalWidth > 0 && a.naturalHeight > 0
-export async function prepare(k: string) {
-  const a = img(k)
-  try {
-    await a.decode()
-  } catch {
-    if (ready(a)) return
-    if (cache.get(k) === a) cache.delete(k)
-    const retry = img(k)
-    try {
-      await retry.decode()
-    } catch {
-      if (!ready(retry)) throw Error('Não foi possível carregar a arte da ilha. Confira sua conexão.')
-    }
-  }
-}
-export function img(k: string) {
-  if (!cache.has(k)) {
-    const x = new Image()
-    x.decoding = 'async'
-    // A dropped mobile request for a new pose or building must not poison the cache.
-    x.onerror = () => {
-      window.setTimeout(() => {
-        if (cache.get(k) === x && !ready(x)) cache.delete(k)
-      }, 3000)
-    }
-    x.src = '/art/' + k + '.webp'
-    cache.set(k, x)
-  }
-  return cache.get(k)!
-}
+import { img, ready, url } from './media'
+export { img, ready, prepare } from './media'
+import { audioVolume, quality, options, surfaceRatio, curtain, watch } from './quality'
+import { later, cancel, particles, meter } from './clock'
 export const prefs = { fx: true, music: true, hd: true, particles: true, still: false }
 let audio: AudioContext | undefined
-const clips: Record<string, AudioBuffer> = {}
-let lootWait = 0
+const clips = new Map<string, Promise<AudioBuffer>>()
+const sources = new Set<AudioBufferSourceNode>()
+function silence() {
+  for (const source of sources) source.stop()
+  sources.clear()
+}
+if (typeof document !== 'undefined') {
+  const sync = () => {
+    if (curtain()) {
+      silence()
+      void audio?.suspend().catch(() => {})
+    }
+  }
+  document.addEventListener('visibilitychange', sync)
+  window.addEventListener('origins:visibility', sync)
+  watch(silence)
+}
 export function sound(k = '', rate = 1) {
-  if (!window.AudioContext || !prefs.fx) return
-  if (!audio) {
-    audio = new AudioContext()
-    for (const id of ['bite', 'magic', 'coo', 'growl', 'loot', 'strike'])
-      fetch('/art/' + id + '.mp3')
+  if (!window.AudioContext || !prefs.fx || curtain()) return
+  const channel = k === 'strike' ? 3 : ['bite', 'growl', 'coo'].includes(k) ? 2 : 5
+  if (!k || !audioVolume(channel) || quality.data === 0) return
+  const ctx = (audio ??= new AudioContext())
+  if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
+  const started = performance.now()
+  if (!clips.has(k))
+    clips.set(
+      k,
+      fetch(url(k + '.mp3'))
         .then((r) => r.arrayBuffer())
-        .then((v) => audio!.decodeAudioData(v))
-        .then((b) => {
-          clips[id] = b
-          if (id === 'loot' && performance.now() < lootWait) sound(id)
-        })
-        .catch(() => {})
-  }
-  if (audio.state === 'suspended') void audio.resume()
-  if (k === 'loot' && !clips[k]) lootWait = performance.now() + 1400
-  if (clips[k]) {
-    const n = audio.createBufferSource(),
-      gain = audio.createGain()
-    n.buffer = clips[k]
-    n.playbackRate.value = rate
-    gain.gain.value = 0.4
-    n.connect(gain)
-    gain.connect(audio.destination)
-    n.start()
-  }
+        .then((v) => ctx.decodeAudioData(v)),
+    )
+  clips
+    .get(k)!
+    .then((buffer) => {
+      if (!audioVolume(channel) || curtain() || !prefs.fx || performance.now() - started > 1100) return
+      const source = ctx.createBufferSource(),
+        gain = ctx.createGain()
+      source.buffer = buffer
+      source.playbackRate.value = rate
+      gain.gain.value = 0.4 * audioVolume(channel)
+      source.connect(gain).connect(ctx.destination)
+      sources.add(source)
+      source.onended = () => sources.delete(source)
+      source.start()
+    })
+    .catch(() => clips.delete(k))
 }
 export const rand = (i: number) => Math.abs(Math.sin(i * 375.7) * 981.3) % 1
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
-export function fit(el: HTMLCanvasElement, g: CanvasRenderingContext2D, quality = 1) {
+export function fit(el: HTMLCanvasElement, g: CanvasRenderingContext2D) {
   const w = el.clientWidth,
     h = el.clientHeight,
-    r = Math.min(prefs.hd ? 2 : 1, devicePixelRatio, Math.sqrt(2600000 / (w * h))) * quality
+    r = surfaceRatio(w, h, devicePixelRatio)
   if (el.width !== Math.round(w * r) || el.height !== Math.round(h * r)) {
     el.width = Math.round(w * r)
     el.height = Math.round(h * r)
   }
+  meter(g)
   g.setTransform(r, 0, 0, r, 0, 0)
+  g.imageSmoothingEnabled = quality.aa
+  g.imageSmoothingQuality = quality.models > 1 ? 'high' : 'low'
   return { w, h }
 }
 export function glow(g: CanvasRenderingContext2D, x: number, y: number, r: number, c: string) {
-  if (!r) return
+  if (!r || !quality.bloom) return
   const b = g.createRadialGradient(x, y, 0, x, y, r)
   b.addColorStop(0, c)
   b.addColorStop(1, c.slice(0, 7) + '00')
@@ -90,9 +83,19 @@ export function glow(g: CanvasRenderingContext2D, x: number, y: number, r: numbe
   g.fillRect(x - r, y - r, r * 2, r * 2)
 }
 export function shadow(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  if (!quality.shadows) return
   g.save()
   g.translate(x, y)
   g.scale(1, 0.16)
+  if (quality.shadows === 1 || !quality.bloom) {
+    g.beginPath()
+    g.ellipse(0, 0, r * 0.8, r, 0, 0, 7)
+    g.fillStyle = '#1c122868'
+    g.fill()
+    g.restore()
+    return
+  }
+  if (quality.shadows === 3) glow(g, r * 0.15, 0, r * 1.22, '#160c25a6')
   glow(g, 0, 0, r, '#161223ef')
   glow(g, r * 0.14, 0, r * 0.72, '#0e100ce3')
   g.restore()
@@ -116,33 +119,26 @@ export class CareWorld {
       food = img('u1'),
       col = colors[env],
       tint = [1, 3, 5].map((i) => parseInt(col.slice(i, i + 2), 16) / 255)
-    const model = rig(Math.min(850, Math.floor(innerHeight * devicePixelRatio)))
+    const model =
+      quality.models === 2 && quality.creatures === 2
+        ? rig(Math.min(850, Math.floor(innerHeight * devicePixelRatio)))
+        : undefined
     const pose = (l: number, j: number) => img(sprite(id, l))
     pose(level, 0)
     pose(level, 1)
     pose(level, 2)
     let frame = 0,
-      last = 0,
-      quality = 1,
-      n = 0,
-      duration = 0,
       prev = 0
     const start = performance.now()
     const render = (ms: number) => {
-      frame = requestAnimationFrame(render)
-      if (document.hidden || ms - last < (quality < 1 ? 31 : 15)) return
-      if (last && n < 65) {
-        duration += ms - last
-        if (++n === 65 && duration / n > 29) quality = 0.74
-      }
-      last = ms
-      const { w, h } = fit(el, g, quality)
+      frame = later(render, 'Cuidados')
+      const { w, h } = fit(el, g)
       if (!w || !h) return
-      const t = prefs.still ? 3 : (ms - start) / 1000,
+      const t = prefs.still || !quality.creatures ? 3 : (ms - start) / 1000,
         dt = prefs.still ? 5 : (ms - this.when) / 1000,
         feed = this.mode === 'feed' && dt < 1.23
       const ev =
-        !prefs.still && this.mode === 'feed' && stage(this.level) !== stage(this.next)
+        quality.cinema && this.mode === 'feed' && stage(this.level) !== stage(this.next)
           ? Math.max(0, dt - 0.93)
           : 0
       const skill = this.mode === 'skill' && dt < 1.5,
@@ -155,7 +151,7 @@ export class CareWorld {
         sound(id === 0 ? 'coo' : 'growl', 0.77)
       }
       prev = dt
-      const lv = (prefs.still && this.mode === 'feed') || ev >= 1.43 ? this.next : this.level,
+      const lv = (!quality.cinema && this.mode === 'feed') || ev >= 1.43 ? this.next : this.level,
         j = stage(lv)
       const x = w * 0.5,
         y = h * 0.65
@@ -177,7 +173,7 @@ export class CareWorld {
         g.fillRect(0, 0, w, h)
       }
       glow(g, x, y - h * 0.2, h * 0.46, col + (energy > 0.34 ? 'cb' : '42'))
-      if (env === 0 || env === 6) {
+      if (quality.lighting && (env === 0 || env === 6)) {
         g.fillStyle = '#fffad315'
         for (let i = 0; i < 4; i++) {
           const u = w * (0.18 + i * 0.09 + Math.sin(t * 0.45) * 0.04)
@@ -189,16 +185,16 @@ export class CareWorld {
           g.fill()
         }
       }
-      if (env === 1) {
+      if (quality.elements && env === 1) {
         glow(g, w * 0.86, h * 0.2, h * 0.22, '#ff6c0040')
         glow(g, w * 0.2, h * 0.55, h * 0.24, '#ff8d003d')
-        for (let i = 0; i < 17; i++) {
+        for (let i = 0, max = particles(17); i < max; i++) {
           const u = (t * 0.8 + rand(i)) % 1
           g.fillStyle = 'rgba(255,188,54,' + Math.pow(Math.max(0, Math.cos(t * 1.5)), 6) * (1 - u) + ')'
           g.fillRect(w * (0.87 + Math.sin(i) * u * 0.15), h * (0.215 - u * (1 - u) * 0.53), 2, 3)
         }
       }
-      if ([5, 2, 9].includes(env))
+      if (quality.elements && [5, 2, 9].includes(env))
         for (let i = 0; i < 4; i++) {
           g.save()
           g.translate((((0.1 * t + 0.45 * i) % 1.6) - 0.24) * w, h * (0.54 + 0.08 * i))
@@ -208,7 +204,7 @@ export class CareWorld {
         }
       const motes = (front: boolean) => {
         g.save()
-        for (let i = 0; i < (front ? 14 : 45) * quality; i++) {
+        for (let i = 0, max = particles(front ? 14 : 45); i < max; i++) {
           const a = i + (front ? 164 : 31),
             u = (rand(a + 91) + t * (0.03 + rand(a) * 0.1) * (env === 1 ? 1.7 : 1)) % 1
           const px = rand(a + 31) * w + Math.sin(t + a) * w * 0.06,
@@ -247,7 +243,7 @@ export class CareWorld {
         }
         g.restore()
       }
-      motes(false)
+      if (quality.particles && quality.elements) motes(false)
       const blink = t % 4.6 > 4.42 || t % 12.6 > 11.7
       const index = feed
         ? dt < 0.26
@@ -262,7 +258,7 @@ export class CareWorld {
             : 0
       const base = pose(lv, 0)
       const dr = winged(id)
-      const period = prefs.still ? 5 : (t + 5.2) % 10.4
+      const period = prefs.still || !quality.creatures ? 5 : (t + 5.2) % 10.4
       const flying = dr && !feed && !ev && !this.drag && (touch || skill || period < 2.25)
       const flyTime = touch ? dt / 1.25 : skill ? dt / 1.5 : period / 2.25
       const lift = flying ? Math.sin(Math.PI * flyTime) : 0
@@ -302,7 +298,7 @@ export class CareWorld {
         shadow(g, x, y - 2, W * (0.51 - 0.12 * lift))
         g.restore()
         if (flying)
-          for (let i = 0; i < 17; i++) {
+          for (let i = 0, max = particles(17); i < max; i++) {
             const q = (t * 1.35 + i * 0.14) % 1
             glow(g, cx + W * (rand(i) - 0.5), y - q * H * 0.39, 5 + q * 7, col + '93')
           }
@@ -324,7 +320,7 @@ export class CareWorld {
         g.translate(cx, cy)
         if (flying) g.rotate(0.032 * Math.sin(cycle * 6.283) * lift)
         if (mesh) g.drawImage(mesh, -W / 0.86 / 2, -H * (1 + 0.07 / 0.86), W / 0.86, H / 0.86)
-        else if (prefs.still) g.drawImage(art, -W / 2, -H, W, H)
+        else if (prefs.still || !quality.creatures || !quality.models) g.drawImage(art, -W / 2, -H, W, H)
         else {
           const gait = roam(id, lv, 6, 0, 1, walking ? step * 3 : t, id)
           gait.jump = gait.sleep = gait.turning = gait.social = 0
@@ -364,7 +360,7 @@ export class CareWorld {
           glow(g, fx, fy, r, '#ffd9709a')
           if (food.naturalWidth) g.drawImage(food, fx - r / 2, fy - r / 2, r, r)
         }
-        if (skill) {
+        if (skill && quality.elements && quality.battle) {
           const dest =
             this.skill === 2
               ? { x: cx, y: y - H * 0.4 }
@@ -374,7 +370,7 @@ export class CareWorld {
                 }
           spell(
             g,
-            img('casts'),
+            quality.battle === 2 ? img('casts') : undefined,
             elements[id][0],
             this.skill === 3 ? 2 : this.skill === 2 ? 3 : this.skill,
             this.mouth,
@@ -387,7 +383,7 @@ export class CareWorld {
           g.save()
           const speed = ev ? ev / 3 : feed ? (dt - 0.5) / 0.75 : dt / 1.5
           g.globalCompositeOperation = 'lighter'
-          for (let i = 0; i < (energy ? 61 : 27) * quality * (prefs.particles ? 1 : 0.25); i++) {
+          for (let i = 0, max = particles(energy ? 61 : 27); i < max; i++) {
             const u = (speed * 1.29 + rand(i) * 0.5) % 1,
               a = i * 2.4 + speed * 6
             const px = x + Math.sin(a) * W * (0.2 + 0.49 * u),
@@ -431,15 +427,15 @@ export class CareWorld {
           g.restore()
         }
       }
-      motes(true)
-      if (ev) {
+      if (quality.particles && quality.elements) motes(true)
+      if (ev && !options.noFlash) {
         g.fillStyle = 'rgba(255,250,222,' + Math.exp(-(((ev - 1.43) * 7) ** 2)) + ')'
         g.fillRect(0, 0, w, h)
       }
     }
-    frame = requestAnimationFrame(render)
+    frame = later(render, 'Cuidados')
     this.dispose = () => {
-      cancelAnimationFrame(frame)
+      cancel(frame)
       model?.dispose()
     }
   }

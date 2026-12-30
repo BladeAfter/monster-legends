@@ -77,6 +77,7 @@ export type Training = {
   zoom?: number
   planted?: boolean
   incubated?: boolean
+  language?: import('./languages.ts').Language
   english?: boolean
 }
 export function journal(s: Island): Training {

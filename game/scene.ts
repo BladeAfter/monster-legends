@@ -1,3 +1,6 @@
+import { tr, locale } from './i18n'
+import { quality, options, version } from './quality'
+import { later, cancel, particles, countObject } from './clock'
 import { phase, type Plot } from './architect'
 import { sector, sectors } from './island'
 import { crops, secs } from './lore'
@@ -113,7 +116,7 @@ export class Scene {
     this.target = undefined
     this.intro = 0
     const a = this.world(pt)
-    this.z = clamp(this.z * f, this.wide(), Math.max(this.normal() * 4, 5.6))
+    this.z = clamp(this.z * Math.pow(f, options.zoom / 100), this.wide(), Math.max(this.normal() * 4, 5.6))
     const b = this.world(pt)
     this.x += a.x - b.x
     this.y += a.y - b.y
@@ -140,7 +143,7 @@ export class Scene {
     this.z = this.wide()
     this.y = mid.y
     this.intro = performance.now()
-    if (d.still) {
+    if (d.still || !quality.cinema) {
       this.intro = 0
       this.z = this.normal()
       this.y = 451
@@ -161,6 +164,11 @@ export class Scene {
       objects: Building[] = [],
       decor: { k: string; x: number; y: number; w: number; h: number }[] = [],
       rocks: Pos[] = []
+    let revision = -1
+    const groups = new Map<string, Island['animals']>()
+    const routes = new Map<string, { time: number; path: ReturnType<typeof roam> }>()
+    const bins = new Map<number, typeof decor>()
+    const queue: { y: number; paint: () => void }[] = []
     const fingers = new Map<number, Pos>()
     let moved = false,
       drag = false,
@@ -201,8 +209,8 @@ export class Scene {
       fingers.set(ev.pointerId, b)
       if (fingers.size >= 2) {
         const [p, q] = [...fingers.values()]
-        this.x -= (b.x - a.x) / (2 * this.z)
-        this.y -= (b.y - a.y) / (2 * this.z)
+        this.x -= (b.x - a.x) / ((2 * this.z * options.sensitivity) / 100)
+        this.y -= (b.y - a.y) / ((2 * this.z * options.sensitivity) / 100)
         pinch += dist(p, q) - dist(old[0], old[1])
         this.zoom(dist(p, q) / Math.max(1, dist(old[0], old[1])), {
           x: (p.x + q.x) / 2,
@@ -216,8 +224,8 @@ export class Scene {
         const t = coords(b)
         this.d.move({ x: Math.round(t.x - offset.x), y: Math.round(t.y - offset.y) })
       } else {
-        this.x -= (b.x - a.x) / this.z
-        this.y -= (b.y - a.y) / this.z
+        this.x -= (((b.x - a.x) / this.z) * options.sensitivity) / 100
+        this.y -= (((b.y - a.y) / this.z) * options.sensitivity) / 100
         this.bound()
       }
     }
@@ -296,6 +304,7 @@ export class Scene {
     const draw = (k: string, x: number, y: number, w: number, _h = w, ay = 0.5, selected = false) => {
       const a = img(k)
       if (!ready(a)) return false
+      countObject()
       const h = (w * a.naturalHeight) / a.naturalWidth
       if (selected) gild(g, a, x - w / 2, y - h * ay, w, h, this.z)
       g.drawImage(a, x - w / 2, y - h * ay, w, h)
@@ -316,10 +325,10 @@ export class Scene {
       g.stroke()
     }
     const render = (time: number) => {
-      frame = requestAnimationFrame(render)
+      frame = later(render, 'Ilha', () => !this.d.off)
       const m = this.d,
         { s, draft } = m
-      if (m.off || document.hidden || time - last < 31) return
+      if (m.off || document.hidden) return
       const dt = time - last
       last = time
       const { w, h } = fit(el, g),
@@ -351,7 +360,17 @@ export class Scene {
         }
       }
       this.bound()
-      if (prev !== s || !decor.length) {
+      if (prev !== s || revision !== version()) {
+        revision = version()
+        routes.clear()
+        groups.clear()
+        bins.clear()
+        for (const a of s.animals)
+          if (a.home && s.trip?.id !== a.id) {
+            const group = groups.get(a.home) ?? []
+            group.push(a)
+            groups.set(a.home, group)
+          }
         mask = grid(s)
         objects = [...s.buildings].sort((a, b) => center(a).y - center(b).y)
         prev = s
@@ -360,6 +379,7 @@ export class Scene {
         for (const c of mask) {
           const p = project(c.x + 0.5, c.y + 0.5)
           if (c.state === 2) rocks.push(p)
+          if (!quality.decor) continue
           const i = key(c.x, c.y),
             r = rand(i + 7),
             locked = c.state === 3
@@ -374,8 +394,14 @@ export class Scene {
             })
           }
         }
-        decor.push(...groves())
+        if (quality.decor) decor.push(...groves())
         decor.sort((a, b) => a.y - b.y)
+        for (const a of decor) {
+          const k = Math.floor(a.x / 320) + 100 * Math.floor(a.y / 320)
+          const row = bins.get(k) ?? []
+          row.push(a)
+          bins.set(k, row)
+        }
       }
       const z = this.z
       scenery(g, w, h, this, t)
@@ -387,21 +413,30 @@ export class Scene {
         Math.abs(p.x - this.x) < w / (2 * z) + r && Math.abs(p.y - this.y) < h / (2 * z) + r
       // All terrain is painted first. The depth queue below is sorted by
       // the projected contact point, including airborne companions.
-      const queue: { y: number; paint: () => void }[] = []
-      for (const a of decor)
-        if (visible(a, 130) && (!draft || a.w > 70)) {
-          if (a.w < 36) {
-            draw(a.k, a.x, a.y, a.w, a.h, 0.78)
-            continue
-          }
-          queue.push({
-            y: a.y,
-            paint: () => {
-              shadow(g, a.x + 3, a.y, a.w * 0.45)
-              draw(a.k, a.x + 0.72 * Math.sin(t + a.y), a.y, a.w, a.h, 0.89)
-            },
-          })
-        }
+      queue.length = 0
+      const halfW = w / (2 * z) + 140,
+        halfH = h / (2 * z) + 140
+      if (quality.decor)
+        for (let j = Math.floor((this.y - halfH) / 320); j <= Math.floor((this.y + halfH) / 320); j++)
+          for (let i = Math.floor((this.x - halfW) / 320); i <= Math.floor((this.x + halfW) / 320); i++)
+            for (const a of bins.get(i + j * 100) ?? [])
+              if (
+                visible(a, a.w + quality.distance * 8) &&
+                a.w * z > 12 - quality.distance * 3 &&
+                (!draft || a.w > 70)
+              ) {
+                if (a.w < 36) {
+                  draw(a.k, a.x, a.y, a.w, a.h, 0.78)
+                  continue
+                }
+                queue.push({
+                  y: a.y,
+                  paint: () => {
+                    shadow(g, a.x + 3, a.y, a.w * 0.45)
+                    draw(a.k, a.x + (quality.leaves ? 0.72 * Math.sin(t + a.y) : 0), a.y, a.w, a.h, 0.89)
+                  },
+                })
+              }
       for (const p of rocks)
         if (visible(p)) queue.push({ y: p.y, paint: () => draw('b7', p.x, p.y, 42, 42, 0.77) })
       if (draft)
@@ -464,7 +499,7 @@ export class Scene {
             color = q.pinned ? '#ffd742' : '#61fbff'
           if (!visible(p, 260)) continue
           g.save()
-          g.shadowBlur = 10
+          g.shadowBlur = quality.bloom ? 10 : 0
           g.shadowColor = color
           poly(q.x, q.y, size[q.kind], size[q.kind], color + '4c', color + 'dc')
           g.globalAlpha = 0.54 + 0.065 * Math.sin(t * 2 + p.x)
@@ -472,14 +507,14 @@ export class Scene {
           g.restore()
         }
       }
-      coins = []
-      pets = []
+      coins.length = 0
+      pets.length = 0
       picks.length = 0
       const paint = (b: Piece, real?: Building) => {
         const p = center(b),
           kind = b.kind,
           n = size[kind]
-        if (!visible(p, 260)) return
+        if (!visible(p, widthOf(b) * 1.15 + 20)) return
         const ww = widthOf(b),
           asset = img(tileArt(b)),
           selected = !!real && (m.focus === real.id || m.guideId === real.id)
@@ -490,7 +525,7 @@ export class Scene {
           place(p.y, () => {
             g.save()
             shadow(g, p.x, p.y, ww * 0.51)
-            for (let i = 0; i < 24; i++) {
+            for (let i = 0, max = particles(24); i < max; i++) {
               const a = i * 2.4
               glow(
                 g,
@@ -595,7 +630,7 @@ export class Scene {
           g.save()
           g.translate(p.x + ww * 0.027, p.y + ww * 0.049)
           g.scale(1, 0.42)
-          glow(g, 0, 0, ww * 0.56, '#202510cd')
+          shadow(g, 0, 0, ww * 0.56)
           g.restore()
           const drawn = draw(tileArt(b), p.x, p.y, ww, hh, anchor(b), selected)
           mark(drawn)
@@ -614,9 +649,28 @@ export class Scene {
           if (kind === 2)
             place(p.y - ww * 0.04, () => draw('e8', p.x + ww * 0.32, p.y + ww * 0.02, ww * 0.08, ww, 0.86))
           detail()
-          if (!m.still && [1, 2, 5, 7].includes(b.element!)) {
+          const lake = b.element === 2 || b.element === 5
+          if (lake && quality.reflections) {
             g.save()
-            for (let i = 0; i < 5; i++) {
+            g.strokeStyle = '#fffbd489'
+            g.lineWidth = 1.2
+            for (let j = 0; j < 4; j++) {
+              const x = p.x + (j * 0.035 - 0.08) * ww + Math.sin(t * 1.2 + j) * ww * 0.015,
+                y = p.y + (0.031 + j * 0.011) * ww
+              g.beginPath()
+              g.moveTo(x, y)
+              g.lineTo(x + ww * 0.07, y)
+              g.stroke()
+            }
+            g.restore()
+          }
+          if (
+            !m.still &&
+            quality.elements &&
+            (lake ? quality.water : quality.particles && quality.bloom && [1, 7].includes(b.element!))
+          ) {
+            g.save()
+            for (let i = 0, max = lake ? quality.water * 2 : particles(5); i < max; i++) {
               const v = (t * (b.element === 2 ? 0.95 : 0.43) + i * 0.31) % 1
               const x = p.x + ww * (-0.224 + rand(i + 4) * 0.25),
                 y = p.y - ww * 0.027
@@ -668,15 +722,37 @@ export class Scene {
         }
         if (!real) return
         if (kind < 3) {
-          const group = s.animals.filter((a) => a.home === real.id && s.trip?.id !== a.id)
+          if (!visible(p, ww * 0.65)) return
+          const group = groups.get(real.id) ?? []
           const residents =
             group.length > 3
               ? Array.from({ length: 3 }, (_, i) => group[(Math.floor(t / 24) + i) % group.length])
               : group
           residents.forEach((a, i) => {
-            const path = roam(a.species, a.level, n, i, residents.length, t, rand(p.x + p.y) * 19, m.still)
+            const fixed = m.still || !quality.creatures
+            const far = ww * z < 180 - quality.distance * 27
+            let last = routes.get(a.id)
+            if (!last || (!fixed && time - last.time >= (far ? 140 : quality.creatures === 1 ? 95 : 0))) {
+              last = {
+                time,
+                path: roam(
+                  a.species,
+                  a.level,
+                  n,
+                  i,
+                  residents.length,
+                  t,
+                  rand(p.x + p.y) * 19,
+                  fixed,
+                  quality.play && !far,
+                ),
+              }
+              routes.set(a.id, last)
+            }
+            const path = last.path
+            if (!visible({ x: p.x + path.x, y: p.y + path.y }, path.sz * 1.6)) return
             place(p.y + path.y, () => {
-              const pos = resident(g, a, p, path, m.still)
+              const pos = resident(g, a, p, path, fixed || far)
               if (pos) pets.push({ pos: this.screen(pos), r: Math.max(14, path.sz * 0.47 * z), id: a.id })
             })
           })
@@ -694,16 +770,41 @@ export class Scene {
       if (draft) {
         const err = arch?.error ?? reject(s, draft.piece, draft.id)
         for (const c of cells(draft.piece))
-          tile(c, err ? '#ff334ca8' : '#18f7689e', err ? '#ffbadd' : '#caffdb')
+          tile(
+            c,
+            options.colors ? (err ? '#fd8212da' : '#2373efca') : err ? '#ff334ca8' : '#18f7689e',
+            err ? '#ffbadd' : '#caffdb',
+          )
         g.save()
         g.globalAlpha = 0.77
         g.shadowColor = err ? '#fc193e' : '#64ff78'
-        g.shadowBlur = 13
+        g.shadowBlur = quality.bloom ? 13 : 0
         paint(draft.piece)
         g.restore()
       }
       g.restore()
-      if (!m.clean && !draft) {
+      if (quality.post) {
+        g.save()
+        g.globalCompositeOperation = 'soft-light'
+        g.fillStyle = '#ffdfaa38'
+        g.fillRect(0, 0, w, h)
+        g.restore()
+      }
+      if (quality.weather && quality.particles) {
+        g.save()
+        g.strokeStyle = '#edfffdbc'
+        g.lineWidth = 1.1
+        g.beginPath()
+        for (let i = 0, n = particles(56); i < n; i++) {
+          const x = ((rand(i + 40) + t * 0.045) % 1) * w,
+            y = ((rand(i + 92) + t * 0.31) % 1) * h
+          g.moveTo(x, y)
+          g.lineTo(x + 1.5, y + 6)
+        }
+        g.stroke()
+        g.restore()
+      }
+      if (quality.lighting && !m.clean && !draft) {
         const night = Math.max(0, -Math.cos((Date.now() + m.clock) / 180000))
         g.fillStyle = 'rgba(17,21,93,' + night * 0.23 + ')'
         g.fillRect(0, 0, w, h)
@@ -718,8 +819,8 @@ export class Scene {
           g.textAlign = 'center'
           g.font = 'bold 14px Trebuchet MS'
           g.lineWidth = 4
-          g.strokeText(sectors[i], x, y + 30)
-          g.fillText(sectors[i], x, y + 30)
+          g.strokeText(tr(sectors[i]), x, y + 30)
+          g.fillText(tr(sectors[i]), x, y + 30)
         })
       const target = m.guideId && s.buildings.find((b) => b.id === m.guideId)
       if (target && !draft && !m.clean) {
@@ -754,16 +855,16 @@ export class Scene {
         if (age >= 0) fly(g, r, this.screen(r.pos), age, m.still)
         return true
       })
-      for (let i = 0; i < 14; i++) {
+      for (let i = 0, max = particles(14); i < max; i++) {
         g.fillStyle = 'rgba(255,255,166,' + Math.max(0, Math.sin(t + i)) + ')'
         g.beginPath()
         g.arc(rand(i + 3) * w + Math.sin(t + i) * 9, rand(i + 8) * h, 1 + rand(i) * 0.86, 0, 7)
         g.fill()
       }
     }
-    frame = requestAnimationFrame(render)
+    frame = later(render, 'Ilha', () => !this.d.off)
     this.dispose = () => {
-      cancelAnimationFrame(frame)
+      cancel(frame)
       el.onwheel = el.onpointerup = el.onpointermove = el.onpointerdown = el.onpointercancel = null
     }
   }

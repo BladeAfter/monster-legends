@@ -1,9 +1,13 @@
 'use client'
+import { tr, locale } from '../game/i18n'
 import './realms.css'
+import { onLanguageChange, currentLanguage, activate } from '../game/i18n'
+import { savedLanguage } from '../game/languages'
 import { Academy, Owl, Profile, type Identity } from './Realm'
-import { Architect } from './Architect'
-import { Atlas, Codex } from './Atlas'
-import { Farm } from './Farm'
+const Architect = lazy(() => import('./Architect').then((v) => ({ default: v.Architect })))
+const Atlas = lazy(() => import('./Atlas').then((v) => ({ default: v.Atlas })))
+const Codex = lazy(() => import('./Atlas').then((v) => ({ default: v.Codex })))
+const Farm = lazy(() => import('./Farm').then((v) => ({ default: v.Farm })))
 import { journal, lessons, tip, instruction } from '../game/academy'
 import { prefs } from '../game/care'
 import { full, kingdom } from '../game/architect'
@@ -40,13 +44,32 @@ import { BuildingDock, Amount } from './BuildingDock'
 import { Scene, type Draft, type Hit } from '../game/scene'
 import { type Action } from '../game/commands'
 import { Care, art } from './Care'
-import { Hatchery } from './Hatchery'
-import { Market } from './Market'
+const Hatchery = lazy(() => import('./Hatchery').then((v) => ({ default: v.Hatchery })))
+const Market = lazy(() => import('./Market').then((v) => ({ default: v.Market })))
 import { packs } from '../game/market'
-import { League } from './League'
-import { Adventure, Arena } from './Adventure'
-import { headers } from './boot'
-const fmt = (n: number) => n.toLocaleString('pt-BR')
+const League = lazy(() => import('./League').then((v) => ({ default: v.League })))
+const Adventure = lazy(() => import('./Adventure').then((v) => ({ default: v.Adventure })))
+const Arena = lazy(() => import('./Adventure').then((v) => ({ default: v.Arena })))
+import { headers, telegramPresence } from './boot'
+import { lazy, Suspense, useSyncExternalStore, type CSSProperties } from 'react'
+import {
+  options,
+  quality,
+  watch,
+  version,
+  curtain,
+  setSuspended,
+  accountMotion,
+  stats,
+  probeScreen,
+  configure,
+} from '../game/quality'
+import { request } from '../game/link'
+import { startMedia, trimImages, observeTraffic, skin } from '../game/media'
+import { Monitor } from './Monitor'
+import './settings.css'
+const Settings = lazy(() => import('./Settings'))
+const fmt = (n: number) => n.toLocaleString(locale())
 const price = (n: number) => (
   <span className="price">
     {art('u0', 23)}
@@ -79,6 +102,9 @@ const themes = [
   'Expansão',
 ]
 export default function Page() {
+  useSyncExternalStore(watch, version, () => 0)
+  const lang = useSyncExternalStore(onLanguageChange, currentLanguage, () => 'en' as const)
+
   const [s, S] = useState<Island | null>(null),
     [slot, slotTo] = useState('aurora'),
     [loading, L] = useState('Abrindo a ilha…')
@@ -109,6 +135,11 @@ export default function Page() {
   )
   const j = s && journal(s),
     step = s?.paused ? -1 : (j?.step ?? -1)
+  const preferred = j ? savedLanguage(j) : 'en'
+  useEffect(() => {
+    if (!s || lang === preferred) return
+    void activate(preferred).catch(() => Y('O idioma não está disponível. Tente novamente.'))
+  }, [preferred, !!s])
   const guideId = s?.buildings.find((t) =>
     step === 6
       ? t.kind === 3 && (!j?.planted || t.crop !== undefined)
@@ -188,9 +219,16 @@ export default function Page() {
       D((d) => (d && !lock.current ? { ...d, piece: { ...d.piece, ...pos } } : d)),
   })
   useEffect(() => {
+    void startMedia()
+    probeScreen()
     img('isle')
     img('sky')
     const url = new URL(location.href)
+    if (url.searchParams.has('leve')) {
+      configure({ mode: 0, fps: 15, data: 0 })
+      url.searchParams.delete('leve')
+      history.replaceState(history.state, '', url)
+    }
     if (
       process.env.NODE_ENV === 'development' &&
       slot !== 'vale' &&
@@ -202,7 +240,7 @@ export default function Page() {
     const c = new AbortController()
     L('Abrindo a ilha…')
     headers()
-      .then((h) => fetch('/api/island?id=' + slot, { headers: h, signal: c.signal, cache: 'no-store' }))
+      .then((h) => request('/api/island?id=' + slot, { headers: h, signal: c.signal, cache: 'no-store' }))
       .then(async (r) => {
         const a = (await r.json()) as {
           clock: number
@@ -213,9 +251,13 @@ export default function Page() {
         }
         if (!a.state) throw Error(a.error || 'Ilha indisponível.')
         const offset = a.clock - performance.now()
-        await loadIsland(a.state)
+        await Promise.all([
+          loadIsland(a.state),
+          activate(savedLanguage(journal(a.state))).catch(() => activate('en')),
+        ])
         if (!c.signal.aborted) {
           clock.current = offset
+          accountMotion(journal(a.state).flags[4])
           S(a.state)
           identify(a.player)
           U(journal(a.state).flags[4])
@@ -224,7 +266,8 @@ export default function Page() {
             const dst = ['arquiteto', 'perfil', 'arquipelago', 'expedicoes', 'codex', 'academia'].findIndex(
               (v) => url.searchParams.has(v),
             )
-            if (dst >= 0)
+            if (url.searchParams.has('configuracoes') || url.searchParams.has('idioma')) V('Configurações')
+            else if (dst >= 0)
               V(['Construir', 'Perfil', 'Arquipélago', 'Expedições', 'Codex Mythica', 'Academia'][dst])
             else if (url.searchParams.has('incubadora')) V('Incubadora')
             else if (url.searchParams.has('mercado')) V('Mercado')
@@ -238,28 +281,64 @@ export default function Page() {
     return () => c.abort()
   }, [slot])
   useEffect(() => {
-    const h = setInterval(() => tick(performance.now()), 500)
-    const controller = new AbortController()
+    const stop = observeTraffic(),
+      controller = new AbortController()
+    let pending = false,
+      retry = 0,
+      last = 0
     const resume = async () => {
-      if (document.hidden || lock.current) return
+      if (curtain() || pending || lock.current || controller.signal.aborted) return
+      pending = true
       try {
-        const r = await fetch('/api/island?id=' + slot, {
+        const r = await request('/api/island?id=' + slot, {
           headers: await headers(),
           signal: controller.signal,
           cache: 'no-store',
         })
-        const a = (await r.json()) as { clock: number }
-        if (r.ok && !controller.signal.aborted && !lock.current && Number.isFinite(a.clock))
+        const a = (await r.json()) as { clock: number; state?: Island; catalog?: typeof packs }
+        if (r.ok && !controller.signal.aborted && !lock.current && a.state && Number.isFinite(a.clock)) {
           clock.current = a.clock - performance.now()
-      } catch {}
+          if (a.catalog) prices(a.catalog)
+          S((old) => (old && a.state!.version >= old.version ? a.state! : old))
+        }
+      } catch {
+        retry = performance.now() + 12000
+      } finally {
+        pending = false
+      }
     }
+    const h = setInterval(() => {
+      if (curtain()) return
+      const now = performance.now()
+      tick(now)
+      if (now - last > 9000) {
+        last = now
+        trimImages()
+      }
+      if (stats.lost && navigator.onLine && now > retry) void resume()
+    }, 500)
+    const failed = () => {
+      stats.lost = true
+    }
+    const detach = telegramPresence((v) => {
+      setSuspended(v)
+      if (!v) void resume()
+    })
     document.addEventListener('visibilitychange', resume)
+    window.addEventListener('online', resume)
+    window.addEventListener('offline', failed)
+    window.addEventListener('pageshow', resume)
     const key = (e: KeyboardEvent) => {
       if (process.env.NODE_ENV === 'development' && e.shiftKey && e.code === 'KeyD') Z((v) => !v)
     }
     window.addEventListener('keydown', key)
     return () => {
       clearInterval(h)
+      stop()
+      detach()
+      window.removeEventListener('online', resume)
+      window.removeEventListener('offline', failed)
+      window.removeEventListener('pageshow', resume)
       controller.abort()
       document.removeEventListener('visibilitychange', resume)
       clearTimeout(timer.current)
@@ -283,6 +362,7 @@ export default function Page() {
     if (!s) return
     const f = journal(s).flags
     Object.assign(prefs, { music: f[0], fx: f[1], hd: f[3], still: f[4], particles: f[5] })
+    accountMotion(f[4])
     U(f[4])
   }, [s])
   useEffect(() => {
@@ -313,21 +393,36 @@ export default function Page() {
       return () => clearTimeout(t)
     }
   }, [view, loaded])
+  const maskMemo = useMemo(() => (s ? grid(s) : []), [s])
+  const remaining = useMemo(() => (s && arch ? roads(s).length : 0), [s, arch])
+  const style = { ...skin(), '--reader': options.size / 100 } as CSSProperties
   if (!s)
     return (
-      <main className="loading">
+      <main className="loading" style={style}>
         {art('b1', 123)}
         <h2>Mythic Origins</h2>
-        {loading}
+        {tr(loading)}
+        {options.mode !== 0 && (
+          <button
+            className="sealBtn"
+            onClick={() => {
+              const u = new URL(location.href)
+              u.searchParams.set('leve', '1')
+              location.replace(u)
+            }}
+          >
+            {tr('Usar modo leve')}
+          </button>
+        )}
         {!loading.includes('…') && (
           <button className="cta" onClick={() => location.reload()}>
-            Tentar novamente
+            {tr('Tentar novamente')}
           </button>
         )}
       </main>
     )
   const state = s,
-    mask = grid(s),
+    mask = maskMemo,
     count = s.buildings.filter((b) => b.kind < 3).length,
     occupied = mask.filter((c) => c.state === 1).length,
     free = mask.filter((c) => !c.state).length
@@ -342,7 +437,7 @@ export default function Page() {
     lock.current = true
     Q(true)
     try {
-      const r = await fetch('/api/island?id=' + slot, {
+      const r = await request('/api/island?id=' + slot, {
         method: 'POST',
         headers: { ...(await headers()), 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, version: state.version, key: crypto.randomUUID() }),
@@ -356,7 +451,7 @@ export default function Page() {
           if (journal(a.state).best === 15 && journal(state).best < 15) graduate(true)
           if (journal(a.state).step > journal(state).step) {
             sound('magic')
-            if (journal(a.state).flags[2]) navigator.vibrate?.(18)
+            if (!options.battery && journal(a.state).flags[2]) navigator.vibrate?.(18)
             toast(
               journal(a.state).step === 15
                 ? 'Guardião do Arquipélago!'
@@ -384,7 +479,8 @@ export default function Page() {
       }
       return a.state ?? null
     } catch {
-      toast('Sem conexão. Reabra a ilha antes de repetir.')
+      stats.lost = true
+      toast('Conexão instável. Conferindo a ação no servidor…')
       return null
     } finally {
       Q(false)
@@ -544,396 +640,459 @@ export default function Page() {
     else toast(label(draft.piece) + ' na ilha.')
   }
   const common = { s, now, still, busy, send, open, close, b }
-  const remaining = roads(s).length
+
   return (
-    <main className={still ? 'reduced' : ''}>
-      <canvas ref={canvas} aria-label={'Território de ' + title + '. Arraste para explorar.'} />
-      {arch ? (
-        <Architect
-          {...common}
-          mode={view}
-          plans={projections.plans}
-          paths={remaining}
-          kingdom={vision}
-          toggle={() => show(!vision)}
-          sectorId={zone}
-          chooseSector={Zn}
-          {...{ err, draft, confirm, pin, stage, recommend }}
-          close={() => {
-            close()
-            engine.current?.focus()
-          }}
-          cancel={() => D(undefined)}
-          step={(x, y) => {
-            if (draft) D({ ...draft, piece: { ...draft.piece, x: draft.piece.x + x, y: draft.piece.y + y } })
-          }}
-          zoom={(f) => engine.current?.zoom(f)}
-        />
-      ) : clean ? (
-        <button aria-label="Voltar ao jogo" className="orb leave" onClick={() => H(false)}>
-          <Eye />
-        </button>
-      ) : (
-        <div className={b ? 'hud choosing' : 'hud'} inert={!!(pet || s.fight || view)}>
-          <header>
-            <button
-              className={'player frame' + (s.frame || 0)}
-              aria-label="Perfil do jogador"
-              onClick={() => open('Perfil')}
-            >
-              <span key={s.level} style={{ background: 'conic-gradient(#8bffbb ' + s.xp + '%,#593528 0)' }}>
-                {s.avatar === -1 && player?.photo ? (
-                  <img alt="" src={player.photo} width={53} height={53} />
-                ) : (
-                  art(sprite(Math.max(s.avatar ?? 0, 0), 1), 53)
-                )}
-                <b>{s.level}</b>
-              </span>
-              <strong>
-                {title}
-                <i>
-                  <b style={{ width: s.xp + '%' }} />
-                </i>
-              </strong>
-            </button>
-            <div className="stocks" ref={stocks}>
-              {[s.gold, s.food, s.gems, s.essence].map((n, i) => (
-                <div key={i} aria-label={['Ouro', 'Alimentos', 'Cristais Astrais', 'Essência'][i]}>
-                  {art(['u0', 'u1', 'u2', 'j2'][i], 40)}
-                  <Amount value={n} still={still} />
-                </div>
-              ))}
-            </div>
-            <button className="orb" aria-label="Academia de Guardiões" onClick={() => open('Academia')}>
-              {art('aurel0', 41)}
-            </button>
-          </header>
-          <div className="tools">
-            {[
-              <Plus key="p" />,
-              <Minus key="m" />,
-              <Focus key="f" />,
-              <Scan key="s" />,
-              <Camera key="c" />,
-            ].map((icon, i) =>
-              i === 4 && draft ? null : (
-                <button
-                  key={i}
-                  className={step === 1 && i < 2 && !(j?.zoom! & (i + 1)) ? 'orb lit' : 'orb'}
-                  aria-label={['Aproximar', 'Afastar', 'Centralizar', 'Visão geral', 'Ver sem comandos'][i]}
-                  onClick={() => {
-                    const o = engine.current!
-                    if (i < 2) {
-                      o.zoom(i ? 0.81 : 1.24)
-                      hit.current({ zoom: i ? -1 : 1 })
-                    } else if (i === 2) o.focus()
-                    else {
-                      o.overview()
-                      if (i === 4) {
-                        close()
-                        H(true)
-                      }
-                    }
-                  }}
-                >
-                  {icon}
-                </button>
-              ),
-            )}
-          </div>
-          {!draft && !b && tile < 0 && (
-            <>
-              <div className="side">
-                <button onClick={() => open('Construções')}>
-                  {art('b3', 63)}
-                  <span>{count} habitats</span>
-                </button>
-                <button className={step === 14 ? 'lit' : ''} onClick={() => open('Arquipélago')}>
-                  {art('u5', 56)}
-                  <span>Arquipélago</span>
-                </button>
-                <button onClick={() => open('Arena PvP')}>
-                  {art('league2', 60)}
-                  <span>Arena PvP</span>
-                </button>
-              </div>
-              {lessons[step] && (
-                <div className="mentor aurel">
-                  <button aria-label="Abrir Academia" onClick={() => open('Academia')}>
-                    <Owl still={still} />
-                  </button>
-                  <button
-                    className="nextLesson"
-                    onClick={() => {
-                      const home = state.animals.find((a) => a.species === 0)
-                      if ([2, 7, 8].includes(step) && home) return care(home.id)
-                      if ([3, 6].includes(step) && guideId) {
-                        B(guideId)
-                        if (step === 6) V('Fazenda')
-                        return
-                      }
-                      const v = [
-                        '',
-                        '',
-                        '',
-                        '',
-                        'Construir',
-                        'Construir',
-                        '',
-                        '',
-                        '',
-                        'Mercado de Ovos',
-                        'Incubadora',
-                        'Mapa',
-                        'Expedições',
-                        'Codex Mythica',
-                        'Arquipélago',
-                      ][step]
-                      if (v) open(v)
-                      else open('Academia')
-                    }}
-                  >
-                    <small>Aurelion · {step + 1}/15</small>
-                    {instruction(j!)}
-                  </button>
-                  <button aria-label="Pular treinamento" onClick={() => send({ op: 'pause' })}>
-                    Pular
-                  </button>
-                </div>
-              )}
-              <nav>
-                {['Construir', 'Monstros', 'Batalhas', 'Explorar', 'Mercado'].map((v, i) => (
-                  <button
-                    className={
-                      ([2, 7, 8, 10, 13].includes(step) && i === 1) ||
-                      ([4, 5].includes(step) && i === 0) ||
-                      (step === 9 && i === 4) ||
-                      (step === 11 && i === 2) ||
-                      (step === 12 && i === 3)
-                        ? 'lit'
-                        : ''
-                    }
-                    key={v}
-                    onClick={() => open(i === 3 ? 'Expedições' : i === 2 ? 'Mapa' : v)}
-                  >
-                    {art(['u4', 'u8', 'j0', 'u6', 'j1'][i], i === 2 ? 68 : 53)}
-                    {v}
-                  </button>
-                ))}
-              </nav>
-            </>
-          )}
-          {draft && (
-            <section className="tray">
-              <div role="status" className={'warning ' + (err ? 'bad' : '')}>
-                {reasons[err]}
-              </div>
-              <strong>{label(draft.piece)}</strong>
-              <div className="arrows">
-                {[
-                  [0, -1],
-                  [-1, 0],
-                  [1, 0],
-                  [0, 1],
-                ].map(([x, y], i) => (
-                  <button
-                    aria-label={['Cima', 'Esquerda', 'Direita', 'Baixo'][i]}
-                    key={i}
-                    onClick={() =>
-                      D({ ...draft, piece: { ...draft.piece, x: draft.piece.x + x, y: draft.piece.y + y } })
-                    }
-                  >
-                    {art(i === 1 ? 'act13' : 'act15', 30)}
-                  </button>
-                ))}
-              </div>
-              <button aria-label="Cancelar" onClick={close}>
-                <X />
-              </button>
-              <button className="cta" aria-label="Confirmar" disabled={!!err || busy} onClick={confirm}>
-                {art('act14', 26)}
-                Confirmar {!draft.id && price(cost[draft.piece.kind])}
-              </button>
-            </section>
-          )}
-          <BuildingDock
-            {...{ s, b, engine, still, now, close, care, busy, collect }}
-            open={V}
-            move={(t) => stage({ piece: t, id: t.id })}
-            upgrade={(t) => produce(t, 'upgrade')}
-          />
-          {tile >= 0 && (
-            <section className="tray">
-              <button
-                className="cta"
-                onClick={async () => {
-                  const rock = mask[tile].state === 2
-                  if (await send({ op: rock ? 'clear' : 'unlock', index: rock ? tile : side })) close()
-                }}
-              >
-                {mask[tile].state === 2 ? 'Remover rocha' : 'Liberar ' + sectors[side]}{' '}
-                {price(mask[tile].state === 2 ? 15 : 120)}
-              </button>
-              <button onClick={close}>{art('act12', 32)}</button>
-            </section>
-          )}
+    <main
+      style={style}
+      lang={locale()}
+      dir={lang === 'ar' ? 'rtl' : 'ltr'}
+      className={[
+        still || !quality.animations ? 'reduced' : '',
+        options.contrast ? 'contrast' : '',
+        options.colors ? 'altColors' : '',
+        !quality.particles ? 'noDust' : '',
+        !quality.elements ? 'noElement' : '',
+        options.noFlash ? 'gentle' : '',
+        !options.labels ? 'iconsOnly' : '',
+      ].join(' ')}
+    >
+      {options.meter && <Monitor />}
+      {stats.lost && (
+        <div role="status" className="relaying">
+          {tr('Reconectando ao reino…')}
         </div>
       )}
-      {!s.fight && (
-        <>
-          {view === 'Perfil' && <Profile {...common} player={player} />}
-          {['Academia', 'Configurações'].includes(view) && (
-            <Academy {...common} topic={topic} config={view === 'Configurações'} />
-          )}
-          {['Explorar', 'Expedições', 'Arquipélago'].includes(view) && (
-            <Atlas
-              {...common}
-              travel={view !== 'Arquipélago'}
-              expand={() => {
-                open('Expansão')
-                if (step === 14 && s.unlocked.length === 4) void send({ op: 'lesson', index: 5 })
-              }}
-              visit={() => {
-                close()
-                engine.current?.design()
-              }}
-            />
-          )}
-          {view === 'Fazenda' && (
-            <Farm
-              {...common}
-              locate={(t) => {
-                close()
-                B(t.id)
-              }}
-            />
-          )}
-          {view === 'Codex Mythica' && <Codex {...common} first={first} />}
-          {graduated && (
-            <div className="graduation" role="dialog" aria-label="Graduação">
-              <Owl still={still} />
-              <h1>Guardião do Arquipélago</h1>
-              <b>Você concluiu os nove capítulos!</b>
-              <p>Seu novo título está no Salão de conquistas.</p>
+      <canvas
+        ref={canvas}
+        aria-label={
+          tr('Território de') +
+          ' ' +
+          tr(title) +
+          '. ' +
+          tr('Arraste para explorar. Faça uma pinça para ajustar o zoom.')
+        }
+      />
+      <Suspense
+        fallback={
+          <div className="relaying" role="status">
+            {tr('Abrindo cenário…')}
+          </div>
+        }
+      >
+        {arch ? (
+          <Architect
+            {...common}
+            mode={view}
+            plans={projections.plans}
+            paths={remaining}
+            kingdom={vision}
+            toggle={() => show(!vision)}
+            sectorId={zone}
+            chooseSector={Zn}
+            {...{ err, draft, confirm, pin, stage, recommend }}
+            close={() => {
+              close()
+              engine.current?.focus()
+            }}
+            cancel={() => D(undefined)}
+            step={(x, y) => {
+              if (draft)
+                D({ ...draft, piece: { ...draft.piece, x: draft.piece.x + x, y: draft.piece.y + y } })
+            }}
+            zoom={(f) => engine.current?.zoom(f)}
+          />
+        ) : clean ? (
+          <button aria-label={tr('Voltar ao jogo')} className="orb leave" onClick={() => H(false)}>
+            <Eye />
+          </button>
+        ) : (
+          <div className={b ? 'hud choosing' : 'hud'} inert={!!(pet || s.fight || view)}>
+            <header>
               <button
-                className="sealBtn"
-                onClick={() => {
-                  graduate(false)
-                  open('Perfil')
-                }}
+                className={'player frame' + (s.frame || 0)}
+                aria-label={tr('Perfil do jogador')}
+                onClick={() => open('Perfil')}
               >
-                Ver perfil
+                <span key={s.level} style={{ background: 'conic-gradient(#8bffbb ' + s.xp + '%,#593528 0)' }}>
+                  {s.avatar === -1 && player?.photo ? (
+                    <img alt="" src={player.photo} width={53} height={53} />
+                  ) : (
+                    art(sprite(Math.max(s.avatar ?? 0, 0), 1), 53)
+                  )}
+                  <b>{s.level}</b>
+                </span>
+                <strong>
+                  {tr(title)}
+                  <i>
+                    <b style={{ width: s.xp + '%' }} />
+                  </i>
+                </strong>
               </button>
-              <button
-                className="bronze sealBtn"
-                onClick={() => {
-                  graduate(false)
-                  open('Academia')
-                }}
-              >
-                Ver recompensas
-              </button>
-            </div>
-          )}
-          {intro >= 0 && (
-            <button className="coach" onClick={() => hint(-1)}>
-              <Owl still={still} />
-              {tip(j!, intro)}
-            </button>
-          )}
-        </>
-      )}
-      {menus.includes(view) && (
-        <div
-          className="veil"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) close()
-          }}
-        >
-          <section className="sheet" role="dialog" aria-label={view}>
-            <div className="head">
-              <h1>{view}</h1>
-              <button aria-label="Fechar" onClick={close}>
-                <X />
-              </button>
-            </div>
-            <div className="body">
-              {view === 'Monstros' && (
-                <>
-                  <div className="tabs">
-                    <button onClick={() => open('Codex Mythica')}>Codex Mythica</button>
-                    <button onClick={() => V('Santuário da Origem')}>Cruzar</button>
-                    <button onClick={() => V('Incubadora')}>Ovos · {s.eggs.length}</button>
+              <div className="stocks" ref={stocks}>
+                {[s.gold, s.food, s.gems, s.essence].map((n, i) => (
+                  <div key={i} aria-label={tr(['Ouro', 'Alimentos', 'Cristais Astrais', 'Essência'][i])}>
+                    {art(['u0', 'u1', 'u2', 'j2'][i], 40)}
+                    <Amount value={n} still={still} />
                   </div>
-                  <div className="inventory">
-                    {s.animals
-                      .slice()
-                      .sort((a, b) => +!!b.favorite - +!!a.favorite)
-                      .map((a) => (
-                        <button className="slot" key={a.id} onClick={() => care(a.id)}>
-                          {art(sprite(a.species, a.level), 105)}
-                          <strong>
-                            {a.nickname || names[a.species]} · Nv. {a.level}
-                          </strong>
+                ))}
+              </div>
+              <button
+                className="orb"
+                aria-label={tr('Academia de Guardiões')}
+                onClick={() => open('Academia')}
+              >
+                {art('aurel0', 41)}
+              </button>
+            </header>
+            <div className="tools">
+              {!draft && (
+                <button
+                  aria-label={tr('Configurações')}
+                  className="orb"
+                  onClick={() => open('Configurações')}
+                >
+                  {art('gear1', 32)}
+                </button>
+              )}
+              {[
+                <Plus key="p" />,
+                <Minus key="m" />,
+                <Focus key="f" />,
+                <Scan key="s" />,
+                <Camera key="c" />,
+              ].map((icon, i) =>
+                i === 4 && draft ? null : (
+                  <button
+                    key={i}
+                    className={step === 1 && i < 2 && !(j?.zoom! & (i + 1)) ? 'orb lit' : 'orb'}
+                    aria-label={tr(
+                      ['Aproximar', 'Afastar', 'Centralizar', 'Visão geral', 'Ver sem comandos'][i],
+                    )}
+                    onClick={() => {
+                      const o = engine.current!
+                      if (i < 2) {
+                        o.zoom(i ? 0.81 : 1.24)
+                        hit.current({ zoom: i ? -1 : 1 })
+                      } else if (i === 2) o.focus()
+                      else {
+                        o.overview()
+                        if (i === 4) {
+                          close()
+                          H(true)
+                        }
+                      }
+                    }}
+                  >
+                    {icon}
+                  </button>
+                ),
+              )}
+            </div>
+            {!draft && !b && tile < 0 && (
+              <>
+                <div className="side">
+                  <button onClick={() => open('Construções')}>
+                    {art('b3', 63)}
+                    <span>
+                      {count} {tr('habitats')}
+                    </span>
+                  </button>
+                  <button className={step === 14 ? 'lit' : ''} onClick={() => open('Arquipélago')}>
+                    {art('u5', 56)}
+                    <span>{tr('Arquipélago')}</span>
+                  </button>
+                  <button onClick={() => open('Arena PvP')}>
+                    {art('league2', 60)}
+                    <span>{tr('Arena PvP')}</span>
+                  </button>
+                </div>
+                {lessons[step] && (
+                  <div className="mentor aurel">
+                    <button aria-label={tr('Abrir Academia')} onClick={() => open('Academia')}>
+                      <Owl still={still} />
+                    </button>
+                    <button
+                      className="nextLesson"
+                      onClick={() => {
+                        const home = state.animals.find((a) => a.species === 0)
+                        if ([2, 7, 8].includes(step) && home) return care(home.id)
+                        if ([3, 6].includes(step) && guideId) {
+                          B(guideId)
+                          if (step === 6) V('Fazenda')
+                          return
+                        }
+                        const v = [
+                          '',
+                          '',
+                          '',
+                          '',
+                          'Construir',
+                          'Construir',
+                          '',
+                          '',
+                          '',
+                          'Mercado de Ovos',
+                          'Incubadora',
+                          'Mapa',
+                          'Expedições',
+                          'Codex Mythica',
+                          'Arquipélago',
+                        ][step]
+                        if (v) open(v)
+                        else open('Academia')
+                      }}
+                    >
+                      <small>Aurelion · {step + 1}/15</small>
+                      {tr(instruction({ ...j!, english: false }))}
+                    </button>
+                    <button aria-label={tr('Pular treinamento')} onClick={() => send({ op: 'pause' })}>
+                      {tr('Pular')}
+                    </button>
+                  </div>
+                )}
+                <nav>
+                  {['Construir', 'Monstros', 'Batalhas', 'Explorar', 'Mercado'].map((v, i) => (
+                    <button
+                      className={
+                        ([2, 7, 8, 10, 13].includes(step) && i === 1) ||
+                        ([4, 5].includes(step) && i === 0) ||
+                        (step === 9 && i === 4) ||
+                        (step === 11 && i === 2) ||
+                        (step === 12 && i === 3)
+                          ? 'lit'
+                          : ''
+                      }
+                      key={v}
+                      aria-label={tr(v)}
+                      onClick={() => open(i === 3 ? 'Expedições' : i === 2 ? 'Mapa' : v)}
+                    >
+                      {art(['u4', 'u8', 'j0', 'u6', 'j1'][i], i === 2 ? 68 : 53)}
+                      {tr(v)}
+                    </button>
+                  ))}
+                </nav>
+              </>
+            )}
+            {draft && (
+              <section className="tray">
+                <div role="status" className={'warning ' + (err ? 'bad' : '')}>
+                  {tr(reasons[err])}
+                </div>
+                <strong>{tr(label(draft.piece))}</strong>
+                <div className="arrows">
+                  {[
+                    [0, -1],
+                    [-1, 0],
+                    [1, 0],
+                    [0, 1],
+                  ].map(([x, y], i) => (
+                    <button
+                      aria-label={tr(['Cima', 'Esquerda', 'Direita', 'Baixo'][i])}
+                      key={i}
+                      onClick={() =>
+                        D({ ...draft, piece: { ...draft.piece, x: draft.piece.x + x, y: draft.piece.y + y } })
+                      }
+                    >
+                      {art(i === 1 ? 'act13' : 'act15', 30)}
+                    </button>
+                  ))}
+                </div>
+                <button aria-label={tr('Cancelar')} onClick={close}>
+                  <X />
+                </button>
+                <button
+                  className="cta"
+                  aria-label={tr('Confirmar')}
+                  disabled={!!err || busy}
+                  onClick={confirm}
+                >
+                  {art('act14', 26)}
+                  {tr('Confirmar')} {!draft.id && price(cost[draft.piece.kind])}
+                </button>
+              </section>
+            )}
+            <BuildingDock
+              {...{ s, b, engine, still, now, close, care, busy, collect }}
+              open={V}
+              move={(t) => stage({ piece: t, id: t.id })}
+              upgrade={(t) => produce(t, 'upgrade')}
+            />
+            {tile >= 0 && (
+              <section className="tray">
+                <button
+                  className="cta"
+                  onClick={async () => {
+                    const rock = mask[tile].state === 2
+                    if (await send({ op: rock ? 'clear' : 'unlock', index: rock ? tile : side })) close()
+                  }}
+                >
+                  {tr(mask[tile].state === 2 ? 'Remover rocha' : 'Liberar ' + sectors[side])}{' '}
+                  {price(mask[tile].state === 2 ? 15 : 120)}
+                </button>
+                <button onClick={close}>{art('act12', 32)}</button>
+              </section>
+            )}
+          </div>
+        )}
+        {!s.fight && (
+          <>
+            {view === 'Perfil' && <Profile {...common} player={player} />}
+            {view === 'Configurações' && <Settings {...common} player={player} />}
+            {view === 'Academia' && <Academy {...common} topic={topic} />}
+            {['Explorar', 'Expedições', 'Arquipélago'].includes(view) && (
+              <Atlas
+                {...common}
+                travel={view !== 'Arquipélago'}
+                expand={() => {
+                  open('Expansão')
+                  if (step === 14 && s.unlocked.length === 4) void send({ op: 'lesson', index: 5 })
+                }}
+                visit={() => {
+                  close()
+                  engine.current?.design()
+                }}
+              />
+            )}
+            {view === 'Fazenda' && (
+              <Farm
+                {...common}
+                locate={(t) => {
+                  close()
+                  B(t.id)
+                }}
+              />
+            )}
+            {view === 'Codex Mythica' && <Codex {...common} first={first} />}
+            {graduated && (
+              <div className="graduation" role="dialog" aria-label={tr('Graduação')}>
+                <Owl still={still} />
+                <h1>{tr('Guardião do Arquipélago')}</h1>
+                <b>{tr('Você concluiu os nove capítulos!')}</b>
+                <p>{tr('Seu novo título está no Salão de conquistas.')}</p>
+                <button
+                  className="sealBtn"
+                  onClick={() => {
+                    graduate(false)
+                    open('Perfil')
+                  }}
+                >
+                  {tr('Ver perfil')}
+                </button>
+                <button
+                  className="bronze sealBtn"
+                  onClick={() => {
+                    graduate(false)
+                    open('Academia')
+                  }}
+                >
+                  {tr('Ver recompensas')}
+                </button>
+              </div>
+            )}
+            {intro >= 0 && (
+              <button className="coach" onClick={() => hint(-1)}>
+                <Owl still={still} />
+                {tr(tip({ ...j!, english: false }, intro))}
+              </button>
+            )}
+          </>
+        )}
+        {menus.includes(view) && (
+          <div
+            className="veil"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) close()
+            }}
+          >
+            <section className="sheet" role="dialog" aria-label={tr(view)}>
+              <div className="head">
+                <h1>{tr(view)}</h1>
+                <button aria-label={tr('Fechar')} onClick={close}>
+                  <X />
+                </button>
+              </div>
+              <div className="body">
+                {view === 'Monstros' && (
+                  <>
+                    <div className="tabs">
+                      <button onClick={() => open('Codex Mythica')}>Codex Mythica</button>
+                      <button onClick={() => V('Santuário da Origem')}>{tr('Cruzar')}</button>
+                      <button onClick={() => V('Incubadora')}>
+                        {tr('Ovos ·')} {s.eggs.length}
+                      </button>
+                    </div>
+                    <div className="inventory">
+                      {s.animals
+                        .slice()
+                        .sort((a, b) => +!!b.favorite - +!!a.favorite)
+                        .map((a) => (
+                          <button className="slot" key={a.id} onClick={() => care(a.id)}>
+                            {art(sprite(a.species, a.level), 105)}
+                            <strong>
+                              {a.nickname || names[a.species]} {tr('· Nv.')} {a.level}
+                            </strong>
+                            <small>
+                              {tr(el[elements[a.species][0]])} · {tr(a.home ? 'Alojado' : 'Reserva')}
+                            </small>
+                          </button>
+                        ))}
+                    </div>
+                  </>
+                )}
+                {view === 'Construções' && (
+                  <>
+                    <p>
+                      {count} {tr('habitats ·')} {s.animals.length} {tr('criaturas')}
+                    </p>
+                    {s.buildings
+                      .filter((t) => t.kind !== 10)
+                      .map((t) => (
+                        <button
+                          key={t.id}
+                          className="record"
+                          onClick={() => {
+                            close()
+                            B(t.id)
+                          }}
+                        >
+                          {art(tileArt(t), 46)}
+                          <strong>{tr(label(t))}</strong>
                           <small>
-                            {el[elements[a.species][0]]} · {a.home ? 'Alojado' : 'Reserva'}
+                            {tr('Nv.')} {t.level}
                           </small>
                         </button>
                       ))}
-                  </div>
-                </>
-              )}
-              {view === 'Construções' && (
-                <>
-                  <p>
-                    {count} habitats · {s.animals.length} criaturas
-                  </p>
-                  {s.buildings
-                    .filter((t) => t.kind !== 10)
-                    .map((t) => (
-                      <button
-                        key={t.id}
-                        className="record"
-                        onClick={() => {
-                          close()
-                          B(t.id)
-                        }}
-                      >
-                        {art(tileArt(t), 46)}
-                        <strong>{label(t)}</strong>
-                        <small>Nv. {t.level}</small>
-                      </button>
-                    ))}
-                  Caminhos · {s.buildings.filter((t) => t.kind === 10).length}
-                </>
-              )}
-            </div>
-          </section>
-        </div>
-      )}
-      {view === 'Incubadora' && !s.fight && (
-        <Hatchery {...{ s, b, now, busy, still, send, open, care, pick }} close={() => V('')} />
-      )}
-      {view === 'Arena PvP' && !s.fight && <League {...{ s, slot, now, busy, send, open, close }} />}
-      {['Mercado', 'Mercado de Ovos'].includes(view) && !s.fight && (
-        <Market
-          eggs={view === 'Mercado de Ovos'}
-          {...{ s, now, catalog, busy, still, close, open, send, pick }}
-        />
-      )}
-      {view &&
-        !menus.includes(view) &&
-        !worlds.includes(view) &&
-        !['Mercado', 'Mercado de Ovos', 'Incubadora', 'Arena PvP'].includes(view) &&
-        !s.fight && <Adventure {...{ s, view, open, close, care, pick, send, now, busy, b }} />}
-      {pet && <Care key={pet.id} p={pet} swap={P} {...{ s, send, busy, close }} />}
-      {s.fight && (
-        <Arena
-          f={s.fight}
-          {...{ send, busy, now }}
-          close={() => (s.fight?.match ? open('Arena PvP') : close())}
-        />
-      )}
+                    {tr('Caminhos ·')} {s.buildings.filter((t) => t.kind === 10).length}
+                  </>
+                )}
+              </div>
+            </section>
+          </div>
+        )}
+        {view === 'Incubadora' && !s.fight && (
+          <Hatchery {...{ s, b, now, busy, still, send, open, care, pick }} close={() => V('')} />
+        )}
+        {view === 'Arena PvP' && !s.fight && <League {...{ s, slot, now, busy, send, open, close }} />}
+        {['Mercado', 'Mercado de Ovos'].includes(view) && !s.fight && (
+          <Market
+            eggs={view === 'Mercado de Ovos'}
+            {...{ s, now, catalog, busy, still, close, open, send, pick }}
+          />
+        )}
+        {view &&
+          !menus.includes(view) &&
+          !worlds.includes(view) &&
+          !['Mercado', 'Mercado de Ovos', 'Incubadora', 'Arena PvP'].includes(view) &&
+          !s.fight && <Adventure {...{ s, view, open, close, care, pick, send, now, busy, b }} />}
+        {pet && <Care key={pet.id} p={pet} swap={P} {...{ s, send, busy, close }} />}
+        {s.fight && (
+          <Arena
+            f={s.fight}
+            {...{ send, busy, now }}
+            close={() => (s.fight?.match ? open('Arena PvP') : close())}
+          />
+        )}
+      </Suspense>
       {process.env.NODE_ENV === 'development' && debug && (
         <aside>
           Núcleo 40 × 40 · Com setores 60 × 60
@@ -942,19 +1101,19 @@ export default function Page() {
           <br />
           Livres {free} · Ocupadas {occupied} · Bloqueadas {mask.length - free - occupied}
           <br />
-          Habitats {count}/{limit} · Rev. {s.version}
+          {tr('Habitats')} {count}/{limit} · Rev. {s.version}
           <br />
-          {draft ? coord(draft.piece) + ' ' + reasons[err] : b ? coord(b) : 'Sem seleção'}
+          {tr(draft ? coord(draft.piece) + ' ' + reasons[err] : b ? coord(b) : 'Sem seleção')}
           {types.map((n, i) => (
             <div key={i}>
-              {n} {size[i]} × {size[i]}
+              {tr(n)} {size[i]} × {size[i]}
             </div>
           ))}
         </aside>
       )}
       {msg && (
         <div className="toast" role="status">
-          {msg}
+          {tr(msg)}
         </div>
       )}
     </main>

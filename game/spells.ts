@@ -1,3 +1,5 @@
+import { quality, options } from './quality'
+import { particles } from './clock'
 import { colors } from './lore'
 import type { Pos } from './island'
 export const impactAt = 0.53
@@ -9,7 +11,7 @@ const noise = (i: number) => Math.abs(Math.sin(i * 417.094) * 9801.7) % 1
 // poses each of a comet, a slash, a summoning seal and a dissipating shockwave.
 export function spell(
   g: CanvasRenderingContext2D,
-  atlas: HTMLImageElement,
+  atlas: HTMLImageElement | undefined,
   e: number,
   skill: number,
   start: Pos,
@@ -17,7 +19,7 @@ export function spell(
   size: number,
   u: number,
 ) {
-  if (u <= 0 || u >= 1) return
+  if (!quality.battle || !quality.elements || u <= 0 || u >= 1) return
   const color = colors[e],
     ultimate = skill === 2,
     melee = skill === 0,
@@ -26,19 +28,39 @@ export function spell(
   const charge = unit(u / 0.32),
     travel = unit((u - 0.205) / (impactAt - 0.205)),
     hit = unit((u - impactAt) / (1 - impactAt))
+  if (quality.battle === 1 || options.noFlash) {
+    const f = travel
+    g.save()
+    g.fillStyle = color
+    g.beginPath()
+    g.arc(start.x + f * (end.x - start.x), start.y + f * (end.y - start.y), size * 0.067, 0, Math.PI * 2)
+    g.fill()
+    g.restore()
+    return
+  }
   const direction = Math.sign(end.x - start.x) || 1
   const pose = (index: number, x: number, y: number, r: number, alpha = 1, angle = 0, add = false) => {
-    if (!atlas.complete || !atlas.naturalWidth || alpha <= 0 || r <= 0) return
+    if (!atlas?.complete || !atlas.naturalWidth || alpha <= 0 || r <= 0) return
     g.save()
     g.translate(x, y)
     g.rotate(angle)
     g.globalAlpha = unit(alpha)
     g.globalCompositeOperation = add ? 'lighter' : 'source-over'
-    g.drawImage(atlas, (index % 4) * 288, Math.floor(index / 4) * 288, 288, 288, -r * 0.5, -r * 0.5, r, r)
+    g.drawImage(
+      atlas,
+      ((index % 4) * atlas.naturalWidth) / 4,
+      (Math.floor(index / 4) * atlas.naturalHeight) / 7,
+      atlas.naturalWidth / 4,
+      atlas.naturalHeight / 7,
+      -r * 0.5,
+      -r * 0.5,
+      r,
+      r,
+    )
     g.restore()
   }
   const light = (p: Pos, r: number, alpha: number) => {
-    if (r <= 0) return
+    if (!quality.bloom || r <= 0) return
     const grad = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r)
     grad.addColorStop(0, '#ffffff')
     grad.addColorStop(0.26, color)
@@ -120,7 +142,7 @@ export function spell(
       pose(16 + Math.min(3, Math.floor(t * 5)), end.x, end.y, power * 1.68, fade, direction > 0 ? 0 : -1.55)
     if (ultimate) pose(16 + Math.min(3, Math.floor(t * 5)), end.x, end.y, power * 1.98, fade, 1.55)
     g.lineCap = 'round'
-    for (let i = 0; i < (ultimate ? 54 : 26); i++) {
+    for (let i = 0, n = particles(ultimate ? 54 : 26); i < n; i++) {
       const a = i * 2.39996 + t * 0.23,
         dx = Math.cos(a),
         dy = Math.sin(a)

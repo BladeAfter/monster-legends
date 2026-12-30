@@ -89,6 +89,7 @@ export function roam(
   clock: number,
   seed: number,
   still = false,
+  extras = true,
 ) {
   const t = still ? 0 : clock,
     age = stage(level),
@@ -114,7 +115,7 @@ export function roam(
   const dy = (z[leg + 1] - z[leg]) * len * (count === 1 ? 1 : 0.58)
   const bend = [0.044, -0.046, -0.027, 0.048][leg] * len * (count === 1 ? 1 : 0.55)
   const arc = 4 * u * (1 - u) * bend
-  const social = still || count === 1 ? 0 : range((t + seed) % 18, 13, 17.5, 1.35)
+  const social = !extras || still || count === 1 ? 0 : range((t + seed) % 18, 13, 17.5, 1.35)
   const path = anchors[leg] * span * len + dx * u
   const x = len * offset + (still ? 0 : flip * path * (1 - social))
   const band = count === 1 ? 0 : count === 2 ? (i === 0 ? -0.01 : 0.046) : i === 1 ? 0.07 : -0.037
@@ -125,7 +126,7 @@ export function roam(
   const turning = still ? 0 : range(pause, 0, 0.5, 0.25)
   const face = still ? 1 : social > 0.5 ? (lane > 0 ? -1 : 1) : pause < 0.25 ? -sign : sign
   const sleep = still ? 0 : range(time, 21.2, 23.4, 0.54) * (1 - social)
-  const play = still ? 0 : range(time, 9.9, 11.26, 0.34) * (1 - social)
+  const play = !extras || still ? 0 : range(time, 9.9, 11.26, 0.34) * (1 - social)
   const sniff = still ? 0 : range(time, 4.09, 5.13, 0.43)
   const flightLeg = winged(id) && leg === 1
   const flight = !still && flightLeg && p > 0 && p < 1 && social < 0.99

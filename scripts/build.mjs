@@ -1,3 +1,4 @@
+import './media.mjs'
 import { build } from 'esbuild'
 import { cp, mkdir, rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -12,8 +13,9 @@ const common = {
 }
 await Promise.all([
   cp('public/art', 'dist/public/art', { recursive: true }),
-  cp('app/index.html', 'dist/public/index.html'),
-  build({ ...common, entryPoints: ['app/main.tsx'], outfile: 'dist/public/game.js',
+  cp('public/mythic-cache.js','dist/public/mythic-cache.js'),
+ cp('app/index.html', 'dist/public/index.html'),
+  build({ ...common, entryPoints:{game:'app/main.tsx'},outdir:'dist/public',splitting:true,chunkNames:'chunks/[name]-[hash]',
     jsx: 'automatic', minify: true, external: ['/art/*'] }),
   build({ ...common, entryPoints: ['server/worker.ts'], outfile: 'dist/worker.mjs',
     platform: 'neutral' }),

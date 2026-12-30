@@ -101,7 +101,7 @@
 }
 .realm p,
 .architect p {
-  font-size: 15px;
+  font-size: calc(15px * var(--reader, 1));
   line-height: 1.36;
 }
 .realm button,
@@ -139,7 +139,7 @@
   color: #fff4c6;
   border-block: 2px solid #efc07b;
   box-shadow: 0 4px 5px #2d13088f;
-  font-size: 16px;
+  font-size: calc(16px * var(--reader, 1));
   width: max-content;
   max-width: 100%;
   white-space: normal;
@@ -413,7 +413,7 @@
   padding: 0;
   background: none;
   color: #fff4cb;
-  font-size: 14px;
+  font-size: calc(14px * var(--reader, 1));
   white-space: normal;
   min-height: 42px;
 }
@@ -425,7 +425,7 @@
   gap: 1px;
 }
 .mentor.aurel button:last-child {
-  font-size: 12px;
+  font-size: calc(12px * var(--reader, 1));
   color: #ffd194;
   min-width: 38px;
 }
@@ -438,7 +438,7 @@
   width: 95%;
   white-space: normal;
   text-align: left;
-  font-size: 14px;
+  font-size: calc(14px * var(--reader, 1));
   line-height: 1.25;
 }
 .lesson,
@@ -473,7 +473,7 @@
   white-space: normal;
   justify-content: end;
   padding: 5px 4px;
-  font-size: 14px;
+  font-size: calc(14px * var(--reader, 1));
 }
 .prefs {
   margin: auto;
@@ -527,7 +527,7 @@
   font-size: clamp(18px, 5vw, 25px);
 }
 .profile .ribbon small {
-  font-size: 14px;
+  font-size: calc(14px * var(--reader, 1));
 }
 .effigy {
   height: clamp(164px, 32dvh, 389px);
@@ -562,7 +562,7 @@
   background: radial-gradient(ellipse, #331231c9, transparent 77%);
 }
 .honors small {
-  font-size: 13px;
+  font-size: calc(13px * var(--reader, 1));
 }
 .honors button img + img {
   margin: -40px 0 -13px;
@@ -624,10 +624,10 @@
   overflow: visible;
 }
 .archipelago {
-  --map: url(/art/archipelago.webp);
+  --map: var(--art-archipelago);
 }
 .voyages {
-  --map: url(/art/voyages.webp);
+  --map: var(--art-voyages);
 }
 .atlas:after {
   content: '';
@@ -713,7 +713,7 @@
   position: absolute;
   bottom: calc(var(--bot) + 4px);
   z-index: 3;
-  font-size: 14px;
+  font-size: calc(14px * var(--reader, 1));
   font-weight: bold;
 }
 .traveler {
@@ -770,23 +770,23 @@
 }
 .expeditionTeam button {
   width: 142px;
-  font-size: 14px;
+  font-size: calc(14px * var(--reader, 1));
 }
 .expeditionTeam .actor {
   height: 91px;
 }
 .expeditionTeam small {
-  font-size: 12px;
+  font-size: calc(12px * var(--reader, 1));
 }
 .runes button {
-  font-size: 12px;
+  font-size: calc(12px * var(--reader, 1));
   min-width: 56px;
 }
 .runes button > img {
   padding: 2px;
 }
 .filters button {
-  font-size: 13px;
+  font-size: calc(13px * var(--reader, 1));
   padding: 6px 12px;
   margin: 1px;
 }
@@ -811,7 +811,7 @@
 .forms button {
   flex: 1;
   color: #7a432a;
-  font-size: 14px;
+  font-size: calc(14px * var(--reader, 1));
 }
 .forms button[aria-pressed='true'] {
   color: #5b310e;
@@ -876,12 +876,12 @@
   width: clamp(139px, 41vw, 200px);
   animation: arrive 0.32s;
   white-space: normal;
-  font-size: 16px;
+  font-size: calc(16px * var(--reader, 1));
   text-align: center;
   line-height: 1.1;
 }
 .workshop small {
-  font-size: 14px;
+  font-size: calc(14px * var(--reader, 1));
   color: #ffe29a;
 }
 .miniature {
@@ -1001,7 +1001,7 @@
 }
 .spec > div:last-child {
   width: 48%;
-  font-size: 14px;
+  font-size: calc(14px * var(--reader, 1));
 }
 .compat {
   display: flex;
@@ -1017,7 +1017,7 @@
   max-width: 143px;
   flex-direction: column;
   gap: 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--reader, 1));
 }
 .versions .miniature {
   height: clamp(44px, 8dvh, 75px);
@@ -1032,7 +1032,7 @@
   width: 83%;
 }
 .counts {
-  font-size: 13px;
+  font-size: calc(13px * var(--reader, 1));
   flex: 1;
   flex-direction: column;
   gap: 3px;
@@ -1058,7 +1058,7 @@
 }
 .nudges button {
   min-width: 45px;
-  font-size: 13px;
+  font-size: calc(13px * var(--reader, 1));
 }
 .invalid {
   color: #ffa3a3;
@@ -1074,7 +1074,7 @@
   background: #492b19cf;
   gap: 4px;
   padding: 1px 10px 1px 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--reader, 1));
 }
 .fieldarea {
   position: absolute;
@@ -1197,11 +1197,11 @@
   filter: drop-shadow(0 4px 3px #211018);
 }
 .seeds small {
-  font-size: 13px;
+  font-size: calc(13px * var(--reader, 1));
 }
 .batch {
   min-height: 36px !important;
-  font-size: 14px;
+  font-size: calc(14px * var(--reader, 1));
 }
 main .toast {
   pointer-events: none;
@@ -1211,7 +1211,7 @@ main .toast {
   background: #381c20ee;
   white-space: normal;
   text-align: center;
-  font-size: 15px;
+  font-size: calc(15px * var(--reader, 1));
 }
 @media (max-width: 480px) {
   .side {
@@ -1223,7 +1223,7 @@ main .toast {
     height: 43px;
   }
   .side span {
-    font-size: 12px;
+    font-size: calc(12px * var(--reader, 1));
     padding: 3px 6px;
   }
   .mentor.aurel {
@@ -1238,7 +1238,7 @@ main .toast {
     margin-bottom: 3px;
   }
   .realmTop h1 {
-    font-size: 19px;
+    font-size: calc(19px * var(--reader, 1));
   }
   .realmTop .medal {
     height: 35px;
@@ -1316,7 +1316,7 @@ main .toast {
   flex-direction: column;
   width: 119px;
   border-radius: 20px;
-  font-size: 14px;
+  font-size: calc(14px * var(--reader, 1));
 }
 .plots .taken {
   background: #f23c3866;
@@ -1333,7 +1333,7 @@ main .toast {
   animation: blossom 0.35s;
 }
 .zones button {
-  font-size: 13px;
+  font-size: calc(13px * var(--reader, 1));
   min-height: 55px;
 }
 .tryPan {
@@ -1433,7 +1433,7 @@ main .toast {
   flex-direction: column;
   background:
     radial-gradient(#ffc64933, #2b1039b8 52%, #180c29),
-    url(/art/hall.webp) center/cover;
+    var(--art-hall) center/cover;
   text-shadow: 0 2px 5px #180a14;
   gap: 8px;
   padding: 16px;
@@ -1508,7 +1508,7 @@ nav:has(.lit) button:not(.lit) {
     height: 34px;
   }
   .side span {
-    font-size: 11px;
+    font-size: calc(11px * var(--reader, 1));
   }
   .counsel .oracle {
     width: 70px;

@@ -1,4 +1,5 @@
 'use client'
+import { tr } from '../game/i18n'
 import { useRef, useState, type ReactNode } from 'react'
 import { attempt, exercise } from '../game/practice'
 import { sectors } from '../game/island'
@@ -26,14 +27,14 @@ export function Practice({ c }: { c: number }) {
   const option = (icon: string, label: string, i = 0, active = false) => (
     <button key={i} className="trialPick" aria-pressed={active} onClick={() => step(i)}>
       {art(icon, 78)}
-      {label}
+      {tr(label)}
     </button>
   )
   const pair = (level: number) => [0, 1].map((i) => option(sprite(i, level), names[i], i, choice === i))
   const ok = (label: string) => (
     <button className="sealBtn" onClick={() => step()}>
       {art('act14', 30)}
-      {label}
+      {tr(label)}
     </button>
   )
   let body: ReactNode
@@ -41,7 +42,7 @@ export function Practice({ c }: { c: number }) {
     body = (
       <>
         {art(pic, 104)}
-        <b role="status">{result}</b>
+        <b role="status">{tr(result)}</b>
         <button
           className="sealBtn"
           onClick={() => {
@@ -49,7 +50,7 @@ export function Practice({ c }: { c: number }) {
             pan(0)
           }}
         >
-          Repetir
+          {tr('Repetir')}
         </button>
       </>
     )
@@ -59,7 +60,7 @@ export function Practice({ c }: { c: number }) {
         body =
           n < 2 ? (
             <>
-              <b>{n ? 'Aproxime a ilha com o botão +.' : 'Arraste a ilha para o lado.'}</b>
+              <b>{tr(n ? 'Aproxime a ilha com o botão +.' : 'Arraste a ilha para o lado.')}</b>
               <div
                 className="tryPan"
                 onPointerDown={(e) => {
@@ -82,7 +83,7 @@ export function Practice({ c }: { c: number }) {
                     <i />
                     <i />
                   </div>
-                  <button aria-label="Aproximar" className="medal" onClick={() => step()}>
+                  <button aria-label={tr('Aproximar')} className="medal" onClick={() => step()}>
                     +
                   </button>
                 </>
@@ -94,13 +95,13 @@ export function Practice({ c }: { c: number }) {
                     step()
                   }}
                 >
-                  Mover para a direita
+                  {tr('Mover para a direita')}
                 </button>
               )}
             </>
           ) : n === 2 ? (
             <>
-              <b>Encontre Bamboo</b>
+              <b>{tr('Encontre Bamboo')}</b>
               <div className="row">
                 {[0, 1].map((i) => (
                   <button key={i} onClick={() => (i ? tip('Procure o panda.') : step())}>
@@ -120,7 +121,7 @@ export function Practice({ c }: { c: number }) {
         }
         body = (
           <>
-            <b>Leve o santuário ao terreno livre.</b>
+            <b>{tr('Leve o santuário ao terreno livre.')}</b>
             <div
               className="plots"
               onPointerUp={(e) => {
@@ -144,7 +145,7 @@ export function Practice({ c }: { c: number }) {
                   onClick={() => select(i)}
                 >
                   {art(i ? 'isle' : 'land0', 105)}
-                  {choice === i && <span>{art('b2', 75)}</span>} {i ? 'Livre' : 'Ocupado'}
+                  {choice === i && <span>{art('b2', 75)}</span>} {tr(i ? 'Livre' : 'Ocupado')}
                 </button>
               ))}
             </div>
@@ -152,7 +153,7 @@ export function Practice({ c }: { c: number }) {
               ok('Confirmar posição')
             ) : (
               <button className="bronze sealBtn" onClick={() => select(0)}>
-                {art('b2', 41)} Escolher santuário
+                {art('b2', 41)} {tr('Escolher santuário')}
               </button>
             )}
           </>
@@ -162,7 +163,7 @@ export function Practice({ c }: { c: number }) {
       case 2:
         body = !n ? (
           <>
-            <b>Escolha o que plantar.</b>
+            <b>{tr('Escolha o que plantar.')}</b>
             <div className="row">{[0, 1].map((i) => option('crop' + i + '-4', crops[i].name, i))}</div>
           </>
         ) : (
@@ -181,13 +182,16 @@ export function Practice({ c }: { c: number }) {
       case 3:
         body = (
           <>
-            <b>Bamboo · Nível {s.animals[0].level} de 3</b>
+            <b>
+              {tr('Bamboo · Nível')} {s.animals[0].level} {tr('de 3')}
+            </b>
             <div key={n} className="biteTest">
               {art(sprite(0, 1), 106)}
               <i>{art('u1', 35)}</i>
             </div>
             <button className="sealBtn" onClick={() => step()}>
-              {art('u1', 30)}Alimentar · {10 * s.animals[0].level}
+              {art('u1', 30)}
+              {tr('Alimentar ·')} {10 * s.animals[0].level}
             </button>
           </>
         )
@@ -196,9 +200,9 @@ export function Practice({ c }: { c: number }) {
         body =
           n < 2 ? (
             <>
-              <b>{n ? 'Escolha um adulto de outra espécie.' : 'Escolha o primeiro adulto.'}</b>
+              <b>{tr(n ? 'Escolha um adulto de outra espécie.' : 'Escolha o primeiro adulto.')}</b>
               <div className="row">{pair(6)}</div>
-              <small>Santuário · Ambos no nível 6</small>
+              <small>{tr('Santuário · Ambos no nível 6')}</small>
             </>
           ) : (
             <>
@@ -211,9 +215,9 @@ export function Practice({ c }: { c: number }) {
         body =
           n === 0 ? (
             <>
-              <b>Escolha o alvo de Aquaris.</b>
+              <b>{tr('Escolha o alvo de Aquaris.')}</b>
               <div className="row">{pair(3)}</div>
-              <small>Água é forte contra Fogo.</small>
+              <small>{tr('Água é forte contra Fogo.')}</small>
             </>
           ) : (
             <>
@@ -225,7 +229,7 @@ export function Practice({ c }: { c: number }) {
               <div className="row">
                 {skills[2].map((v, i) => (
                   <button key={i} className="sealBtn" onClick={() => step(i)}>
-                    {v}
+                    {tr(v)}
                   </button>
                 ))}
               </div>
@@ -240,7 +244,7 @@ export function Practice({ c }: { c: number }) {
           </>
         ) : (
           <>
-            <b>Quem vai ao Bosque Esmeralda?</b>
+            <b>{tr('Quem vai ao Bosque Esmeralda?')}</b>
             <div className="row">{pair(1)}</div>
           </>
         )
@@ -248,14 +252,14 @@ export function Practice({ c }: { c: number }) {
       case 7:
         body = n ? (
           <>
-            <b>Identifique a forma adulta.</b>
+            <b>{tr('Identifique a forma adulta.')}</b>
             <div className="row">
               {[3, 6, 1].map((l) => option(sprite(choice, l), names[choice], l === 3 ? 1 : l === 6 ? 2 : 0))}
             </div>
           </>
         ) : (
           <>
-            <b>Escolha uma espécie do Codex.</b>
+            <b>{tr('Escolha uma espécie do Codex.')}</b>
             <div className="row">{pair(1)}</div>
           </>
         )
@@ -264,17 +268,19 @@ export function Practice({ c }: { c: number }) {
         body = n ? (
           <>
             {art('isle', 93)}
-            <b>{sectors[choice]} · 120 de ouro</b>
+            <b>
+              {tr(sectors[choice])} {tr('· 120 de ouro')}
+            </b>
             {ok('Liberar setor')}
           </>
         ) : (
           <>
-            <b>Desfaça a névoa de um setor.</b>
+            <b>{tr('Desfaça a névoa de um setor.')}</b>
             <div className="zones">
               {sectors.map((v, i) => (
                 <button key={i} onClick={() => step(i)}>
                   {art('j2', 38)}
-                  {v}
+                  {tr(v)}
                 </button>
               ))}
             </div>
@@ -285,7 +291,7 @@ export function Practice({ c }: { c: number }) {
   return (
     <div className="exercise">
       {body}
-      {msg && <b role="alert">{msg}</b>}
+      {msg && <b role="alert">{tr(msg)}</b>}
     </div>
   )
 }

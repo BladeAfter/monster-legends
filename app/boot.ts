@@ -1,4 +1,6 @@
 type App = {
+  onEvent?: (name: string, fn: () => void) => void
+  offEvent?: (name: string, fn: () => void) => void
   ready: () => void
   expand: () => void
   isVersionAtLeast: (s: string) => boolean
@@ -27,6 +29,21 @@ export function headers() {
         if (w.isVersionAtLeast('8.0')) w.requestFullscreen()
       } catch {}
       return { 'x-telegram-init-data': w.initData }
-    })()
+    })().catch((err) => {
+      init = undefined
+      throw err
+    })
   return init
+}
+
+export function telegramPresence(suspend: (v: boolean) => void) {
+  const app = (window as Window & { Telegram?: { WebApp: App } }).Telegram?.WebApp
+  const on = () => suspend(false),
+    off = () => suspend(true)
+  app?.onEvent?.('activated', on)
+  app?.onEvent?.('deactivated', off)
+  return () => {
+    app?.offEvent?.('activated', on)
+    app?.offEvent?.('deactivated', off)
+  }
 }

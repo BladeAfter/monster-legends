@@ -7,8 +7,8 @@ export const seasonEnd = (now: number) => {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)
 }
 export const waitBetween = 15 * 60000
-export const formatSeason = (s: string) =>
-  new Date(s + '-01T00:00Z').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+export const formatSeason = (s: string, locale = 'pt-BR') =>
+  new Date(s + '-01T00:00Z').toLocaleDateString(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' })
 export const delta = (a: number, b: number, win: boolean) => {
   const expected = 1 / (1 + 10 ** ((b - a) / 400))
   return (win ? 1 : -1) * Math.max(1, Math.round(32 * (win ? 1 - expected : expected)))

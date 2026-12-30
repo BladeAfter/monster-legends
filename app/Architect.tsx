@@ -1,4 +1,7 @@
 'use client'
+import { tr } from '../game/i18n'
+import { quality, dust } from '../game/quality'
+import { url as asset } from '../game/media'
 import { useState } from 'react'
 import { Balance, type RealmProps } from './Realm'
 import { art } from './Care'
@@ -32,16 +35,15 @@ function Mini({ p, large = false }: { p: Piece; large?: boolean }) {
       className={'miniature hue' + e + (large ? ' grand' : '')}
       style={{ '--glow': colors[e] } as React.CSSProperties}
     >
-      <img loading="lazy" alt="" src={'/art/' + tileArt(p) + '.webp'} />
+      <img loading="lazy" alt="" src={asset(tileArt(p))} />
       {k < 3 && (
         <>
-          {k > 0 && <img alt="" className="totem" src={'/art/spire' + e + '.webp'} />}
+          {k > 0 && <img alt="" className="totem" src={asset('spire' + e)} />}
           {k > 1 && (
             <img
               alt=""
               className="relic"
-              src={
-                '/art/' +
+              src={asset(
                 [
                   'b6',
                   'e5',
@@ -55,15 +57,15 @@ function Mini({ p, large = false }: { p: Piece; large?: boolean }) {
                   'b6',
                   'spire10',
                   'spire11',
-                ][e] +
-                '.webp'
-              }
+                ][e],
+              )}
             />
           )}
-          <img className="element" alt="" src={'/art/r' + e + '.webp'} />
-          {[0, 1, 2, 3].map((i) => (
-            <i key={i} style={{ animationDelay: -0.63 * i + 's', left: 28 + 14 * i + '%' }} />
-          ))}
+          <img className="element" alt="" src={asset('r' + e)} />
+          {quality.elements &&
+            [0, 1, 2, 3]
+              .slice(0, dust(4))
+              .map((i) => <i key={i} style={{ animationDelay: -0.63 * i + 's', left: 28 + 14 * i + '%' }} />)}
         </>
       )}
     </div>
@@ -113,7 +115,7 @@ export function Architect(
   const shortage = (v: number) =>
     v > 0 && (
       <button className="batch" onClick={() => p.open('Mercado')}>
-        Faltam {v} de ouro · Mercado
+        {tr('Faltam')} {v} {tr('de ouro · Mercado')}
       </button>
     )
   return (
@@ -121,11 +123,11 @@ export function Architect(
       <div className="realmTop">
         <Balance s={s} still={still} />
         <div className="row">
-          <button aria-label="Voltar ao reino" disabled={busy} className="medal" onClick={close}>
+          <button aria-label={tr('Voltar ao reino')} disabled={busy} className="medal" onClick={close}>
             {art('act13', 32)}
           </button>
-          <h1>{expansion ? 'Ilha da Aurora' : 'Modo Arquiteto'}</h1>
-          <button className="medal" aria-label="Academia" onClick={() => p.open('Academia')}>
+          <h1>{tr(expansion ? 'Ilha da Aurora' : 'Modo Arquiteto')}</h1>
+          <button className="medal" aria-label={tr('Academia')} onClick={() => p.open('Academia')}>
             {art('u8', 33)}
           </button>
         </div>
@@ -140,15 +142,15 @@ export function Architect(
             }}
           >
             {art('u5', 37)}
-            {p.kingdom ? 'Voltar à oficina' : 'Visão do Reino'}
+            {tr(p.kingdom ? 'Voltar à oficina' : 'Visão do Reino')}
           </button>
         )}
       </div>
       <div className="mapZoom">
-        <button aria-label="Aproximar" onClick={() => p.zoom(1.26)}>
+        <button aria-label={tr('Aproximar')} onClick={() => p.zoom(1.26)}>
           +
         </button>
-        <button aria-label="Afastar" onClick={() => p.zoom(0.79)}>
+        <button aria-label={tr('Afastar')} onClick={() => p.zoom(0.79)}>
           −
         </button>
       </div>
@@ -156,20 +158,22 @@ export function Architect(
         {expansion ? (
           <>
             <h2>
-              {side < 0
-                ? s.unlocked.length === 4
-                  ? 'Território completo'
-                  : 'Toque em um selo na ilha'
-                : sectors[side] + ' · +' + extra + ' células'}
+              {tr(
+                side < 0
+                  ? s.unlocked.length === 4
+                    ? 'Território completo'
+                    : 'Toque em um selo na ilha'
+                  : sectors[side] + ' · +' + extra + ' células',
+              )}
             </h2>
             {side >= 0 && (
               <>
                 <div className="row">
                   <button className="sealBtn bronze" onClick={() => p.chooseSector(-1)}>
-                    Cancelar
+                    {tr('Cancelar')}
                   </button>
                   <button className="sealBtn" disabled={busy || s.gold < 120} onClick={p.confirm}>
-                    Liberar {art('u0', 26)}120
+                    {tr('Liberar')} {art('u0', 26)}120
                   </button>
                 </div>
                 {shortage(120 - s.gold)}
@@ -177,16 +181,16 @@ export function Architect(
             )}
             {side < 0 && (
               <button className="sealBtn" onClick={() => p.open('Construir')}>
-                Construir
+                {tr('Construir')}
               </button>
             )}
           </>
         ) : draft ? (
           <>
-            <h2>{label(draft.piece)}</h2>
+            <h2>{tr(label(draft.piece))}</h2>
             <small role="status" className={err ? 'invalid' : ''}>
-              {reasons[err]}
-              {!err ? ' · Arraste para ajustar' : ''}
+              {tr(reasons[err])}
+              {tr(!err ? ' · Arraste para ajustar' : '')}
             </small>
             <div className="row nudges">
               {[
@@ -197,17 +201,17 @@ export function Architect(
               ].map(([x, y], i) => (
                 <button
                   key={i}
-                  aria-label={['Nordeste', 'Noroeste', 'Sudeste', 'Sudoeste'][i]}
+                  aria-label={tr(['Nordeste', 'Noroeste', 'Sudeste', 'Sudoeste'][i])}
                   onClick={() => p.step(x, y)}
                   style={{ rotate: [-30, -150, 30, 150][i] + 'deg' }}
                 >
                   {art('act15', 32)}
                 </button>
               ))}
-              {!draft.id && <button onClick={() => p.recommend(draft.piece, true)}>Sugerir</button>}
+              {!draft.id && <button onClick={() => p.recommend(draft.piece, true)}>{tr('Sugerir')}</button>}
             </div>
             <div className="row">
-              <button aria-label="Cancelar" disabled={busy} onClick={p.cancel}>
+              <button aria-label={tr('Cancelar')} disabled={busy} onClick={p.cancel}>
                 {art('act12', 42)}
               </button>
               {!draft.id && (
@@ -216,11 +220,16 @@ export function Architect(
                   disabled={busy || (!!err && ![6, 8].includes(err))}
                   onClick={p.pin}
                 >
-                  Planejar
+                  {tr('Planejar')}
                 </button>
               )}
-              <button className="sealBtn" aria-label="Confirmar" disabled={busy || !!err} onClick={p.confirm}>
-                {draft.id ? 'Mover' : 'Confirmar'}
+              <button
+                className="sealBtn"
+                aria-label={tr('Confirmar')}
+                disabled={busy || !!err}
+                onClick={p.confirm}
+              >
+                {tr(draft.id ? 'Mover' : 'Confirmar')}
                 {!!price && (
                   <>
                     {art('u0', 25)}
@@ -233,7 +242,7 @@ export function Architect(
           </>
         ) : p.kingdom ? (
           <>
-            <small>Turquesa · Sugestões　Dourado · Seu plano　Violeta · Bloqueado</small>
+            <small>{tr('Turquesa · Sugestões Dourado · Seu plano Violeta · Bloqueado')}</small>
             <div className="row">
               {[[2], [3], [4], [5], [6, 7], [8, 9]].map((a, i) => {
                 const total = [8, 4, 1, 1, 2, 20][i],
@@ -258,7 +267,7 @@ export function Architect(
             </div>
             {plans.length ? (
               <button className="sealBtn" onClick={() => stage({ piece: plans[0] })}>
-                {plans[0].pinned ? 'Revisar' : 'Sugerir'} · {label(plans[0])}
+                {tr(plans[0].pinned ? 'Revisar' : 'Sugerir')} · {tr(label(plans[0]))}
               </button>
             ) : p.paths > 0 ? (
               <button
@@ -269,47 +278,44 @@ export function Architect(
                   else if (await p.send({ op: 'roads' })) ask(false)
                 }}
               >
-                {road ? 'Confirmar' : 'Traçar'} {p.paths} caminhos {art('u0', 26)}
+                {tr(road ? 'Confirmar' : 'Traçar')} {p.paths} {tr('caminhos')} {art('u0', 26)}
                 {p.paths}
               </button>
             ) : (
-              <b>Reino planejado</b>
+              <b>{tr('Reino planejado')}</b>
             )}
           </>
         ) : detail ? (
           <>
-            <button className="dismiss" aria-label="Voltar ao catálogo" onClick={() => set(undefined)}>
+            <button className="dismiss" aria-label={tr('Voltar ao catálogo')} onClick={() => set(undefined)}>
               {art('act12', 36)}
             </button>
-            <h2>{label(detail)}</h2>
+            <h2>{tr(label(detail))}</h2>
             <div className="row spec">
               <Mini p={detail} large />
               <div>
                 {k < 3 ? (
                   <>
                     <b>
-                      {capacity(b)} vagas · {hourly(b)} ouro/h
+                      {capacity(b)} {tr('vagas ·')} {hourly(b)} {tr('ouro/h')}
                     </b>
-                    <small>Armazena {storage} de ouro</small>
+                    <small>
+                      {tr('Armazena')} {storage} {tr('de ouro')}
+                    </small>
                     <div className="compat">
                       {elements.map((v, i) =>
                         v.includes(detail.element!) ? (
-                          <img
-                            key={i}
-                            src={'/art/' + sprite(i, 1) + '.webp'}
-                            title={names[i]}
-                            alt={names[i]}
-                          />
+                          <img key={i} src={asset(sprite(i, 1))} title={names[i]} alt={names[i]} />
                         ) : null,
                       )}
                     </div>
                   </>
                 ) : (
-                  <p>{descriptions[k - 3]}</p>
+                  <p>{tr(descriptions[k - 3])}</p>
                 )}
                 <small>
-                  {n} × {n} · Nível {requiredLevel(k)}
-                  {full(s, k) ? ' · Plano completo' : ''}
+                  {n} × {n} {tr('· Nível')} {requiredLevel(k)}
+                  {tr(full(s, k) ? ' · Plano completo' : '')}
                 </small>
               </div>
             </div>
@@ -325,7 +331,7 @@ export function Architect(
                     }}
                   >
                     <Mini p={{ ...detail, kind }} />
-                    {['Pequeno', 'Médio', 'Grande'][kind]}
+                    {tr(['Pequeno', 'Médio', 'Grande'][kind])}
                   </button>
                 ))}
               </div>
@@ -338,7 +344,8 @@ export function Architect(
                 set(undefined)
               }}
             >
-              {art('u4', 36)}Construir {art('u0', 25)}
+              {art('u4', 36)}
+              {tr('Construir')} {art('u0', 25)}
               {price}
             </button>
             {shortage(lack)}
@@ -349,7 +356,7 @@ export function Architect(
               {['Habitats', 'Edifícios', 'Jardins'].map((name, i) => (
                 <button aria-pressed={cat === i} onClick={() => C(i)} key={i}>
                   {art(['m0-1', 'b3', 'furniture3'][i], 46)}
-                  {name}
+                  {tr(name)}
                 </button>
               ))}
             </div>
@@ -357,11 +364,11 @@ export function Architect(
               {items.map((a, i) => (
                 <button key={i} onClick={() => set(a)}>
                   <Mini p={a} />
-                  <b>{a.element === undefined ? types[a.kind] : el[a.element]}</b>
+                  <b>{tr(a.element === undefined ? types[a.kind] : el[a.element])}</b>
                   <small>
                     {art('u0', 22)}
                     {cost[a.kind]} · {size[a.kind]} × {size[a.kind]}{' '}
-                    {requiredLevel(a.kind) > s.level ? '· Nv. ' + requiredLevel(a.kind) : ''}
+                    {tr(requiredLevel(a.kind) > s.level ? '· Nv. ' + requiredLevel(a.kind) : '')}
                   </small>
                 </button>
               ))}

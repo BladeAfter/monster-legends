@@ -1,3 +1,5 @@
+import { quality } from './quality'
+import { particles, countObject } from './clock'
 import { glow, img, shadow, ready } from './care'
 import { roam } from './motion'
 import { drawSkeleton } from './gait'
@@ -35,17 +37,19 @@ export function resident(g: CanvasRenderingContext2D, a: Pet, origin: Pos, r: Wa
   g.save()
   g.translate(x, y)
   g.scale(r.face * (1 - r.turning * 0.18), 1)
-  if (still) g.drawImage(base, -w / 2, -h, w, h)
+  countObject()
+  if (still || !quality.creatures || quality.models === 0 || quality.creatures === 1)
+    g.drawImage(base, -w / 2, -h, w, h)
   else {
     g.save()
     g.scale(w / 100, w / 100)
     drawSkeleton(g, base, id, a.level, r, (p, hh) => closeEyes(p, id, age, hh), still)
     g.restore()
   }
-  if (!still && (r.flight || r.play || r.social)) {
+  if (!still && quality.play && quality.elements && quality.particles && (r.flight || r.play || r.social)) {
     const power = r.flight ? 0.73 : Math.max(r.play, r.social)
     g.globalAlpha *= power
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0, count = particles(6); i < count; i++) {
       const u = (t * 1.53 + i / 6) % 1,
         px = w * (r.flight ? -0.27 - u * 0.45 : 0.29 + u * 0.37),
         py = -h * (0.42 + Math.sin(i * 7 + t) * 0.16 + u * 0.4)

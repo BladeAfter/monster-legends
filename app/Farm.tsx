@@ -1,4 +1,7 @@
 'use client'
+import { tr } from '../game/i18n'
+import { quality, dust } from '../game/quality'
+import { url as asset } from '../game/media'
 import { useState } from 'react'
 import { Realm, type RealmProps, Actor } from './Realm'
 import { art } from './Care'
@@ -38,11 +41,11 @@ export function Farm(p: RealmProps & { locate: (b: Building) => void }) {
   return (
     <Realm
       {...p}
-      title="Fazenda Encantada"
+      title={tr('Fazenda Encantada')}
       bg="farm"
       back={close}
       right={
-        <button aria-label="Guia da fazenda" className="medal" onClick={() => open('Academia')}>
+        <button aria-label={tr('Guia da fazenda')} className="medal" onClick={() => open('Academia')}>
           {art('u8', 31)}
         </button>
       }
@@ -60,13 +63,15 @@ export function Farm(p: RealmProps & { locate: (b: Building) => void }) {
           >
             {art(t.crop === undefined ? 'b0' : 'crop' + t.crop + '-' + phase(t, now), 46)}
             <span>
-              Fazenda {i + 1}
+              {tr('Fazenda')} {i + 1}
               <small>
-                {t.crop === undefined
-                  ? 'Livre'
-                  : pending(t, now)
-                    ? 'Colher'
-                    : secs(t.since + crops[t.crop].seconds * 1000 - now)}
+                {tr(
+                  t.crop === undefined
+                    ? 'Livre'
+                    : pending(t, now)
+                      ? 'Colher'
+                      : secs(t.since + crops[t.crop].seconds * 1000 - now),
+                )}
               </small>
             </span>
           </button>
@@ -77,16 +82,16 @@ export function Farm(p: RealmProps & { locate: (b: Building) => void }) {
           <div className={'plants crop' + crop} key={crop + '-' + n}>
             {[0, 1, 2].map((i) => (
               <img
-                alt={i === 1 ? c.name : ''}
+                alt={tr(i === 1 ? c.name : '')}
                 key={i}
-                src={'/art/crop' + crop + '-' + n + '.webp'}
+                src={asset('crop' + crop + '-' + n)}
                 style={{ width: [15, 21, 24, 27, 32][n] + '%', animationDelay: i * 0.37 + 's' }}
               />
             ))}
             {n === 0 && <div className="water" />}
           </div>
         )}
-        {pet && (
+        {quality.play && pet && (
           <div className="curious">
             <Actor i={pet.species} l={pet.level} move still={still} />
           </div>
@@ -94,7 +99,7 @@ export function Farm(p: RealmProps & { locate: (b: Building) => void }) {
         {loot > 0 && (
           <div className="yield">
             {art('crop' + fruit + '-4', 96)}+{loot}
-            {Array.from({ length: 7 }, (_, i) => (
+            {Array.from({ length: dust(7) }, (_, i) => (
               <i style={{ animationDelay: i * 0.09 + 's', left: i * 14 + '%' }} key={i}>
                 {art('u1', 37)}
               </i>
@@ -104,44 +109,47 @@ export function Farm(p: RealmProps & { locate: (b: Building) => void }) {
       </div>
       <div className="drawer harvest">
         <div className="row">
-          <button aria-label="Localizar fazenda" onClick={() => locate(field)}>
+          <button aria-label={tr('Localizar fazenda')} onClick={() => locate(field)}>
             {art('u5', 39)}
           </button>
           <b>
-            Nv. {field.level} · {pick ? c.name : 'Escolher sementes'}
+            {tr('Nv.')} {field.level} · {tr(pick ? c.name : 'Escolher sementes')}
           </b>
           {ready > 0 && (
-            <button aria-label="Colher todas" disabled={busy} onClick={() => collect(true)}>
-              {art('act5', 37)}Todas
+            <button aria-label={tr('Colher todas')} disabled={busy} onClick={() => collect(true)}>
+              {art('act5', 37)}
+              {tr('Todas')}
             </button>
           )}
         </div>
         {c ? (
           <>
             <h2>
-              {pick
-                ? ['Plantio', 'Germinação', 'Desenvolvimento', 'Maturação', 'Hora da colheita'][n]
-                : c.name}
+              {tr(
+                pick
+                  ? ['Plantio', 'Germinação', 'Desenvolvimento', 'Maturação', 'Hora da colheita'][n]
+                  : c.name,
+              )}
             </h2>
             <div className="row">
               {art('act9', 29)}
-              {pick ? secs(field.since + c.seconds * 1000 - now) : secs(c.seconds * 1000)}
+              {tr(pick ? secs(field.since + c.seconds * 1000 - now) : secs(c.seconds * 1000))}
               {art('u1', 29)}+{c.yield * group.reduce((a, b) => a + b.level, 0)}
             </div>
             {pick ? (
               <button className="sealBtn" disabled={busy || n !== 4} onClick={() => collect(false)}>
                 {art('act5', 37)}
-                {n === 4 ? 'Colher' : 'Crescendo'}
+                {tr(n === 4 ? 'Colher' : 'Crescendo')}
               </button>
             ) : (
               <>
                 {vacant.length > 1 && (
                   <button className="batch" onClick={() => batch(!all)} aria-pressed={all}>
-                    {all ? 'Todas as livres · ' + vacant.length : 'Só nesta fazenda'} · Alterar
+                    {tr(all ? 'Todas as livres · ' + vacant.length : 'Só nesta fazenda')} {tr('· Alterar')}
                   </button>
                 )}
                 <div className="row">
-                  <button aria-label="Trocar sementes" onClick={() => select(-1)}>
+                  <button aria-label={tr('Trocar sementes')} onClick={() => select(-1)}>
                     {art('act13', 39)}
                   </button>
                   <button
@@ -162,11 +170,16 @@ export function Farm(p: RealmProps & { locate: (b: Building) => void }) {
                       }
                     }}
                   >
-                    {art('act6', 37)}Plantar {art('u0', 25)}
+                    {art('act6', 37)}
+                    {tr('Plantar')} {art('u0', 25)}
                     {price}
                   </button>
                 </div>
-                {s.gold < price && <b>Faltam {price - s.gold} de ouro</b>}
+                {s.gold < price && (
+                  <b>
+                    {tr('Faltam')} {price - s.gold} {tr('de ouro')}
+                  </b>
+                )}
               </>
             )}
           </>
@@ -174,16 +187,16 @@ export function Farm(p: RealmProps & { locate: (b: Building) => void }) {
           <>
             {field.lastCrop !== undefined && (
               <button className="batch" onClick={() => select(field.lastCrop!)}>
-                Replantar {crops[field.lastCrop].name}
+                {tr('Replantar')} {tr(crops[field.lastCrop].name)}
               </button>
             )}
             <div className="seeds">
               {crops.map((v, i) => (
                 <button key={i} onClick={() => select(i)}>
                   {art('crop' + i + '-4', 101)}
-                  <strong>{v.name}</strong>
+                  <strong>{tr(v.name)}</strong>
                   <small>
-                    {secs(v.seconds * 1000)} {art('u1', 21)}
+                    {tr(secs(v.seconds * 1000))} {art('u1', 21)}
                     {v.yield * field.level} {art('u0', 21)}
                     {v.price}
                   </small>

@@ -1,8 +1,12 @@
 'use client'
+import { tr, locale } from '../game/i18n'
+import { quality, dust, curtain, version } from '../game/quality'
+import { later, cancel } from '../game/clock'
+import { url as asset } from '../game/media'
 import { Practice } from './Practice'
 import { useRef, useEffect, useState, type ReactNode } from 'react'
 import { type Island, type Building, grid, sector, sectors, center } from '../game/island'
-import { journal, chapters, chapterAt, tip, instruction, ends, settings } from '../game/academy'
+import { journal, chapters, chapterAt, tip, instruction, ends } from '../game/academy'
 import { type Send, art } from './Care'
 import { achievements, statistics, discoveries } from '../game/journey'
 import { names, sprite, stage } from '../game/lore'
@@ -25,7 +29,7 @@ export function Balance({ s, still }: { s: Island; still: boolean }) {
   return (
     <div className="balance">
       {[s.gold, s.food, s.gems, s.essence].map((v, i) => (
-        <span key={i} aria-label={['Ouro', 'Alimentos', 'Gemas', 'Essência'][i]}>
+        <span key={i} aria-label={tr(['Ouro', 'Alimentos', 'Gemas', 'Essência'][i])}>
           {art(['u0', 'u1', 'u2', 'j2'][i], 30)}
           <Amount value={v} still={still} />
         </span>
@@ -51,16 +55,16 @@ export function Realm({
   still: boolean
 }) {
   return (
-    <div className={'realm ' + bg} style={{ backgroundImage: 'url(/art/' + bg + '.webp)' }}>
+    <div className={'realm ' + bg} style={{ backgroundImage: 'url(' + asset(bg) + ')' }}>
       <div className="motes">
-        {Array.from({ length: journal(s).flags[5] ? 22 : 6 }, (_, i) => (
+        {Array.from({ length: dust(journal(s).flags[5] ? 22 : 6) }, (_, i) => (
           <i key={i} style={{ left: ((i * 83) % 99) + '%', animationDelay: -i * 0.83 + 's' }} />
         ))}
       </div>
       <div className="realmTop">
         <Balance s={s} still={still} />
         <div className="row">
-          <button aria-label="Voltar ao reino" className="medal" onClick={back}>
+          <button aria-label={tr('Voltar ao reino')} className="medal" onClick={back}>
             {art('act13', 33)}
           </button>
           <h1>{title}</h1>
@@ -84,17 +88,18 @@ export function Actor({
 }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
+    const fixed = still || !quality.creatures
     const cv = ref.current!,
       g = cv.getContext('2d')!,
       a = img(sprite(i, l))
     let frame = 0,
       last = -50
     const render = (ms: number) => {
-      frame = requestAnimationFrame(render)
-      if (document.hidden || !ready(a) || ms - last < 40) return
+      frame = later(render)
+      if (document.hidden || !ready(a)) return
       last = ms
       const t = ms / 1000
-      const r = roam(i, l, 6, 0, 1, t, 1, still)
+      const r = roam(i, l, 6, 0, 1, t, 1, fixed, quality.play)
       r.x = 0
       r.y = 0
       r.face = 1
@@ -110,35 +115,46 @@ export function Actor({
       }
       const w = Math.min(428, (355 * a.naturalWidth) / a.naturalHeight)
       g.setTransform(1, 0, 0, 1, 0, 0)
-      g.clearRect(0, 0, 520, 420)
+      g.clearRect(0, 0, cv.width, cv.height)
+      g.scale(cv.width / 520, cv.height / 420)
+      g.imageSmoothingEnabled = quality.aa
       g.translate(260, 380)
       g.scale(w / r.sz, w / r.sz)
-      resident(g, { id: '', species: i, level: l, xp: 0 }, { x: 0, y: 0 }, r, still)
-      if (still) cancelAnimationFrame(frame)
+      resident(g, { id: '', species: i, level: l, xp: 0 }, { x: 0, y: 0 }, r, fixed)
+      if (fixed) cancel(frame)
     }
-    frame = requestAnimationFrame(render)
-    return () => cancelAnimationFrame(frame)
-  }, [i, l, move, still])
-  return <canvas aria-label={names[i]} className="actor" ref={ref} width={520} height={420} />
+    frame = later(render)
+    return () => cancel(frame)
+  }, [i, l, move, still, version()])
+  return (
+    <canvas
+      aria-label={names[i]}
+      className="actor"
+      ref={ref}
+      width={[260, 338, 416, 520, 650][quality.resolution]}
+      height={[210, 273, 336, 420, 525][quality.resolution]}
+    />
+  )
 }
 export function Owl({ still = false }: { still?: boolean }) {
   const [i, set] = useState(0)
+  const fixed = still || !quality.animations || !quality.creatures || !quality.data
   useEffect(() => {
-    if (still) return
+    if (fixed) return
     let n = 0
     const t = setInterval(() => {
-      set([0, 1, 2, 1, 0, 1, 0, 0, 3, 0, 0, 1, 1, 0, 0, 0, 0, 0][n++ % 18])
+      if (!curtain()) set([0, 1, 2, 1, 0, 1, 0, 0, 3, 0, 0, 1, 1, 0, 0, 0, 0, 0][n++ % 18])
     }, 210)
     return () => clearInterval(t)
-  }, [still])
+  }, [fixed])
   return (
     <div className="oracle">
-      {[0, 1, 2, 3].map((k) => (
+      {(fixed ? [0] : [0, 1, 2, 3]).map((k) => (
         <img
           key={k}
-          alt={k ? '' : 'Mestre Aurelion'}
-          src={'/art/aurel' + k + '.webp'}
-          style={{ opacity: i === k ? 1 : 0 }}
+          alt={tr(k ? '' : 'Mestre Aurelion')}
+          src={asset('aurel' + k)}
+          style={{ opacity: fixed || i === k ? 1 : 0 }}
         />
       ))}
     </div>
@@ -157,19 +173,18 @@ export function Tabs({ list, n, set }: { list: string[][]; n: number; set: (i: n
           }}
         >
           {art(k, 43)}
-          {name}
+          {tr(name)}
         </button>
       ))}
     </div>
   )
 }
-export function Academy(p: RealmProps & { config?: boolean; topic?: number }) {
+export function Academy(p: RealmProps & { topic?: number }) {
   const { s, send, busy, still, open, close } = p,
     j = journal(s),
     active = chapterAt(j.step)
   const [c, select] = useState(p.topic ?? Math.max(0, active)),
     [practice, tryIt] = useState(false),
-    [config, options] = useState(!!p.config),
     [gift, give] = useState('')
   const [name, k, bg] = chapters[c]
   const ribbon = useRef<HTMLDivElement>(null)
@@ -182,7 +197,7 @@ export function Academy(p: RealmProps & { config?: boolean; topic?: number }) {
         row.getBoundingClientRect().left +
         el.offsetWidth / 2 -
         row.clientWidth / 2
-  }, [c, practice, config])
+  }, [c, practice])
   const done = j.best >= ends[c],
     claimed = j.claims.includes(c),
     reveal = (t: string) => {
@@ -192,176 +207,123 @@ export function Academy(p: RealmProps & { config?: boolean; topic?: number }) {
   return (
     <Realm
       {...p}
-      title={config ? 'Configurações' : 'Academia de Guardiões'}
+      title={tr('Academia de Guardiões')}
       bg="library"
-      back={() => {
-        if (config && !p.config) options(false)
-        else if (practice) tryIt(false)
-        else close()
-      }}
+      back={() => (practice ? tryIt(false) : close())}
       right={
-        !config && (
-          <button className="medal" aria-label="Configurações" onClick={() => options(true)}>
-            {art('u4', 31)}
-          </button>
-        )
+        <button className="medal" aria-label={tr('Configurações')} onClick={() => open('Configurações')}>
+          {art('gear1', 36)}
+        </button>
       }
     >
       <div className="realmScroll">
-        {config ? (
-          <div className="vellum prefs">
-            <h2>Preferências</h2>
-            {settings.map((v, i) => (
-              <button
-                key={i}
-                role="switch"
-                aria-checked={j.flags[i]}
-                disabled={busy}
-                onClick={() => send({ op: 'setting', index: i, auto: !j.flags[i] })}
-              >
-                {art(['r11', 'r4', 'j0', 'u2', 'act9', 'r10'][i], 36)}
-                {v}
-                <b>{j.flags[i] ? 'Sim' : 'Não'}</b>
-              </button>
-            ))}
-            <button
-              type="button"
-              aria-label="Idioma do mestre"
-              disabled={busy}
-              onClick={() => send({ op: 'language', auto: !j.english })}
-            >
-              {art('u8', 36)}Idioma do mestre<b>{j.english ? 'English' : 'Português'}</b>
-            </button>
-            <button
-              className="sealBtn"
-              disabled={busy}
-              onClick={async () => {
-                if (await send({ op: 'pause' })) close()
-              }}
-            >
-              {s.paused ? 'Retomar treinamento' : 'Pular treinamento'}
-            </button>
-            <button
-              className="sealBtn"
-              disabled={busy}
-              onClick={async () => {
-                if (await send({ op: 'restart' })) close()
-              }}
-            >
-              Reiniciar tutorial
-            </button>
-            <small>O reinício mantém o progresso do reino e os resgates anteriores.</small>
+        <div className="counsel">
+          <Owl still={still} />
+          <div className="vellum">
+            <b>{tr('Mestre Aurelion')}</b>
+            <p>
+              {tr(
+                practice
+                  ? 'Treino livre. O tempo passa mais rápido e o saldo da ilha fica intacto.'
+                  : j.step === 15
+                    ? 'Você conquistou o título Guardião do Arquipélago!'
+                    : tip({ ...j, english: false }, c),
+              )}
+            </p>
           </div>
+        </div>
+        <div
+          className="lesson"
+          key={c}
+          style={{
+            backgroundImage: 'linear-gradient(0deg,#190e25ed,transparent 80%),url(' + asset(bg) + ')',
+          }}
+        >
+          {practice ? (
+            <Practice c={c} />
+          ) : (
+            <>
+              <small>
+                {tr('Capítulo')} {c + 1} ·{' '}
+                {tr(done ? 'Concluído' : c === active ? 'Em curso' : 'Trilha bloqueada · Treino livre')}
+              </small>
+              <h2>{tr(name)}</h2>
+              <progress max={ends[c] - (ends[c - 1] || 0)} value={Math.max(0, j.best - (ends[c - 1] || 0))} />
+            </>
+          )}
+        </div>
+        {practice ? (
+          <button className="sealBtn" onClick={() => tryIt(false)}>
+            {tr('Voltar aos capítulos')}
+          </button>
         ) : (
           <>
-            <div className="counsel">
-              <Owl still={still} />
-              <div className="vellum">
-                <b>Mestre Aurelion</b>
-                <p>
-                  {practice
-                    ? 'Treino livre. O tempo passa mais rápido e o saldo da ilha fica intacto.'
-                    : j.step === 15
-                      ? 'Você conquistou o título Guardião do Arquipélago!'
-                      : tip(j, c)}
-                </p>
-              </div>
-            </div>
-            <div
-              className="lesson"
-              key={c}
-              style={{
-                backgroundImage: 'linear-gradient(0deg,#190e25ed,transparent 80%),url(/art/' + bg + '.webp)',
-              }}
-            >
-              {practice ? (
-                <Practice c={c} />
+            <div className="row">
+              <button
+                className="sealBtn bronze"
+                onClick={() => {
+                  tryIt(true)
+                }}
+              >
+                {art(k, 35)}
+                {tr('Praticar')}
+              </button>
+              {done && claimed && active === c ? (
+                <button className="sealBtn" onClick={close}>
+                  {tr('Continuar')}
+                </button>
+              ) : done ? (
+                <button
+                  className="sealBtn"
+                  disabled={claimed || busy}
+                  onClick={async () => {
+                    if (await send({ op: 'learn', index: c })) reveal('+10 alimentos')
+                  }}
+                >
+                  {art('u1', 33)}
+                  {tr(claimed ? 'Resgatado' : 'Resgatar 10')}
+                </button>
               ) : (
-                <>
-                  <small>
-                    Capítulo {c + 1} ·{' '}
-                    {done ? 'Concluído' : c === active ? 'Em curso' : 'Trilha bloqueada · Treino livre'}
-                  </small>
-                  <h2>{name}</h2>
-                  <progress
-                    max={ends[c] - (ends[c - 1] || 0)}
-                    value={Math.max(0, j.best - (ends[c - 1] || 0))}
-                  />
-                </>
+                <button
+                  className="sealBtn"
+                  disabled={busy}
+                  onClick={async () => {
+                    if (s.paused && !(await send({ op: 'pause' }))) return
+                    close()
+                  }}
+                >
+                  {tr('Continuar')}
+                </button>
               )}
             </div>
-            {practice ? (
-              <button className="sealBtn" onClick={() => tryIt(false)}>
-                Voltar aos capítulos
-              </button>
-            ) : (
-              <>
-                <div className="row">
-                  <button
-                    className="sealBtn bronze"
-                    onClick={() => {
-                      tryIt(true)
-                    }}
-                  >
-                    {art(k, 35)}Praticar
-                  </button>
-                  {done && claimed && active === c ? (
-                    <button className="sealBtn" onClick={close}>
-                      Continuar
-                    </button>
-                  ) : done ? (
-                    <button
-                      className="sealBtn"
-                      disabled={claimed || busy}
-                      onClick={async () => {
-                        if (await send({ op: 'learn', index: c })) reveal('+10 alimentos')
-                      }}
-                    >
-                      {art('u1', 33)}
-                      {claimed ? 'Resgatado' : 'Resgatar 10'}
-                    </button>
-                  ) : (
-                    <button
-                      className="sealBtn"
-                      disabled={busy}
-                      onClick={async () => {
-                        if (s.paused && !(await send({ op: 'pause' }))) return
-                        close()
-                      }}
-                    >
-                      Continuar
-                    </button>
-                  )}
-                </div>
-                <div ref={ribbon} className="scrollStrip lessons">
-                  {chapters.map(([v, k, b], i) => (
-                    <button
-                      key={i}
-                      aria-pressed={c === i}
-                      onClick={() => select(i)}
-                      style={{
-                        backgroundImage:
-                          'linear-gradient(0deg,#170e22eb,transparent),url(/art/' + b + '.webp)',
-                      }}
-                    >
-                      {art(j.best >= ends[i] ? 'act14' : k, 48)}
-                      {v}
-                    </button>
-                  ))}
-                </div>
-                <progress aria-label="Jornada da Academia" max={15} value={j.best} />
-                <b>
-                  {j.best} de 15 · {j.step === 15 ? 'Graduação' : instruction(j)}
-                </b>
-              </>
-            )}
+            <div ref={ribbon} className="scrollStrip lessons">
+              {chapters.map(([v, k, b], i) => (
+                <button
+                  key={i}
+                  aria-pressed={c === i}
+                  onClick={() => select(i)}
+                  style={{
+                    backgroundImage: 'linear-gradient(0deg,#170e22eb,transparent),url(' + asset(b) + ')',
+                  }}
+                >
+                  {art(j.best >= ends[i] ? 'act14' : k, 48)}
+                  {tr(v)}
+                </button>
+              ))}
+            </div>
+            <progress aria-label={tr('Jornada da Academia')} max={15} value={j.best} />
+            <b>
+              {j.best} {tr('de 15 ·')}{' '}
+              {tr(j.step === 15 ? 'Graduação' : instruction({ ...j, english: false }))}
+            </b>
           </>
         )}
       </div>
       {gift && (
         <button className="treasure" onClick={() => give('')}>
           {art('crop0-4', 155)}
-          <h2>{gift}</h2>Continuar
+          <h2>{tr(gift)}</h2>
+          {tr('Continuar')}
         </button>
       )}
     </Realm>
@@ -381,11 +343,11 @@ export function Profile(p: RealmProps & { player?: Identity }) {
   return (
     <Realm
       {...p}
-      title={['Perfil do Guardião', 'Salão de conquistas', 'Personalização', 'Minha jornada'][tab]}
+      title={tr(['Perfil do Guardião', 'Salão de conquistas', 'Personalização', 'Minha jornada'][tab])}
       bg={tab === 1 ? 'hall' : 'sanctuary'}
       back={close}
       right={
-        <button aria-label="Configurações" className="medal" onClick={() => open('Configurações')}>
+        <button aria-label={tr('Configurações')} className="medal" onClick={() => open('Configurações')}>
           {art('u4', 30)}
         </button>
       }
@@ -396,8 +358,8 @@ export function Profile(p: RealmProps & { player?: Identity }) {
             <div className="ribbon">
               {art(list[f].icon, 40)}
               <div>
-                {player?.name || 'Guardião da Aurora'}
-                <small>{list[t]?.title}</small>
+                {player?.name || tr('Guardião da Aurora')}
+                <small>{tr(list[t]?.title)}</small>
               </div>
             </div>
             <div className={'effigy frame' + f}>
@@ -405,7 +367,7 @@ export function Profile(p: RealmProps & { player?: Identity }) {
                 <img
                   className="portrait"
                   src={player.photo}
-                  alt="Perfil do Telegram"
+                  alt={tr('Perfil do Telegram')}
                   referrerPolicy="no-referrer"
                 />
               ) : (
@@ -417,7 +379,7 @@ export function Profile(p: RealmProps & { player?: Identity }) {
         {tab === 0 && (
           <>
             <div className="levelbar">
-              Nível {s.level}
+              {tr('Nível')} {s.level}
               <progress max={100} value={s.xp} />
               {s.xp} / 100
             </div>
@@ -425,36 +387,37 @@ export function Profile(p: RealmProps & { player?: Identity }) {
               {statistics(s).map(([label, n, k]) => (
                 <div key={label}>
                   {art(k, 47)}
-                  <strong>{n}</strong>
-                  <small>{label}</small>
+                  <strong>{tr(n)}</strong>
+                  <small>{tr(label)}</small>
                 </div>
               ))}
             </div>
             {s.joined ? (
-              <small>Jornada iniciada em {new Date(s.joined).toLocaleDateString('pt-BR')}</small>
+              <small>
+                {tr('Jornada iniciada em')} {new Date(s.joined).toLocaleDateString(locale())}
+              </small>
             ) : null}
             {(!s.records || s.records.partial) && (
-              <small>Histórico parcial para viagens, vitórias e nascimentos.</small>
+              <small>{tr('Histórico parcial para viagens, vitórias e nascimentos.')}</small>
             )}
           </>
         )}
         {tab === 1 && (
           <>
             <div className="hallgap" />
-            <h2>{list[focus].title}</h2>
-            <p>{list[focus].desc}</p>
+            <h2>{tr(list[focus].title)}</h2>
+            <p>{tr(list[focus].desc)}</p>
             <div className="scrollStrip honors">
               {list.map((a, i) => (
-                <button aria-label={a.title} key={i} aria-pressed={focus === i} onClick={() => setFocus(i)}>
-                  <img
-                    className={a.ok ? '' : 'secret'}
-                    src={'/art/' + a.icon + '.webp'}
-                    width={76}
-                    height={76}
-                    alt=""
-                  />
+                <button
+                  aria-label={tr(a.title)}
+                  key={i}
+                  aria-pressed={focus === i}
+                  onClick={() => setFocus(i)}
+                >
+                  <img className={a.ok ? '' : 'secret'} src={asset(a.icon)} width={76} height={76} alt="" />
                   {art('stands' + (i % 5), 88)}
-                  {a.ok ? 'Obtido' : 'Selado'}
+                  {tr(a.ok ? 'Obtido' : 'Selado')}
                 </button>
               ))}
             </div>
@@ -466,7 +429,7 @@ export function Profile(p: RealmProps & { player?: Identity }) {
                 set(2)
               }}
             >
-              Usar título
+              {tr('Usar título')}
             </button>
           </>
         )}
@@ -481,7 +444,7 @@ export function Profile(p: RealmProps & { player?: Identity }) {
                   onClick={() => avatar(i)}
                 >
                   {i < 0 ? (
-                    <img src={player?.photo} width={62} height={62} alt="Telegram" />
+                    <img src={player?.photo} width={62} height={62} alt={tr('Telegram')} />
                   ) : (
                     art(sprite(i, 1), 63)
                   )}
@@ -491,7 +454,7 @@ export function Profile(p: RealmProps & { player?: Identity }) {
             <div className="scrollStrip mini">
               {list.slice(0, 6).map((a, i) => (
                 <button
-                  aria-label={a.title}
+                  aria-label={tr(a.title)}
                   aria-pressed={i === f}
                   key={i}
                   onClick={() => {
@@ -503,7 +466,7 @@ export function Profile(p: RealmProps & { player?: Identity }) {
                 </button>
               ))}
             </div>
-            <p>{change || list[f].title}</p>
+            <p>{tr(change || list[f].title)}</p>
             <button
               className="sealBtn"
               disabled={busy}
@@ -514,23 +477,25 @@ export function Profile(p: RealmProps & { player?: Identity }) {
                 }
               }}
             >
-              Equipar
+              {tr('Equipar')}
             </button>
           </>
         )}
         {tab === 3 && (
           <div className="vellum">
             <h2>
-              Nível {s.level} · {(s.level - 1) * 100 + s.xp} XP
+              {tr('Nível')} {s.level} · {(s.level - 1) * 100 + s.xp} XP
             </h2>
             <progress value={s.xp} max={100} />
-            <p>{100 - s.xp} XP para o próximo nível. Cada construção ou melhoria rende 5 XP.</p>
+            <p>
+              {100 - s.xp} {tr('XP para o próximo nível. Cada construção ou melhoria rende 5 XP.')}
+            </p>
             <div className="row">
               {['b0', 'furniture0', 'furniture1'].map((k, i) => (
                 <div key={i} className={s.level > i ? '' : 'secret'}>
                   {art(k, 61)}
                   <small>
-                    {['Fazenda', 'Armazém', 'Treinamento'][i]} · {i + 1}
+                    {tr(['Fazenda', 'Armazém', 'Treinamento'][i])} · {i + 1}
                   </small>
                 </div>
               ))}

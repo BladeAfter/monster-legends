@@ -189,3 +189,18 @@ assert.equal(reconnect.academy.best, 4)
 assert.equal(reconnect.academy.flags[4], true)
 assert.deepEqual(reconnect.academy.claims, [0])
 console.log('OK · Academia, preferências, sessão renovada e resgate único')
+
+const original = await aurora()
+for (const language of 'en pt es ru fr de it tr ar hi id vi th ja ko zh'.split(' ')) {
+  const updated = await classAction({ op: 'language', language })
+  assert.equal(updated.academy.language, language)
+  const savedAgain = (await (await call('aurora', session(315))).json()).state
+  assert.equal(savedAgain.academy.language, language)
+  for (const field of ['gold', 'food', 'eggs', 'animals', 'buildings', 'essence', 'gems', 'xp', 'level']) {
+    assert.deepEqual(savedAgain[field], original[field])
+  }
+  assert.deepEqual(savedAgain.academy.claims, original.academy.claims)
+}
+await classAction({ op: 'language', language: '../en' }, 422)
+assert.equal((await aurora()).academy.language, 'zh')
+console.log('OK · 16 idiomas no banco, validação, nova sessão e preservação da conta')

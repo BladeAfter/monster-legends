@@ -1,5 +1,10 @@
 'use client'
+import { tr } from '../game/i18n'
 import { seasonKey } from '../game/league'
+import { later, cancel } from '../game/clock'
+import { quality, options } from '../game/quality'
+const atlasSheet = () =>
+  quality.elements && quality.battle === 2 && !options.noFlash ? img('casts') : undefined
 import { impactAt, spell } from '../game/spells'
 import { resident } from '../game/pasture'
 import { roam, winged, flightKey, poseKey } from '../game/motion'
@@ -47,23 +52,27 @@ export function Adventure({ s, view, open, close, care, pick, send, now, busy, b
   const chosen = pair.flatMap((i) => team.filter((p) => p.id === i)),
     mission = missions[region]
   const exit = (
-    <button className="orb leave" aria-label="Voltar" onClick={close}>
+    <button className="orb leave" aria-label={tr('Voltar')} onClick={close}>
       <X />
     </button>
   )
   useEffect(() => {
-    if (['Santuário da Origem', 'Equipe'].includes(view)) img('casts')
-    if (view === 'Equipe') img('arena')
+    if (quality.data > 1 && quality.cinema && view === 'Equipe') atlasSheet()
+    if (quality.data > 1 && view === 'Equipe') img('arena')
   }, [view])
   useEffect(() => {
     if (view !== 'Encontro') return
-    const t = setTimeout(() => {
-      sound('magic')
-      P([])
-      open('Incubadora')
-    }, 2100)
+    const t = setTimeout(
+      () => {
+        sound('magic')
+        P([])
+        open('Incubadora')
+      },
+      quality.cinema ? 2100 : 0,
+    )
     return () => clearTimeout(t)
   }, [view])
+  if (view === 'Encontro' && !quality.cinema) return null
   if (view === 'Encontro')
     return (
       <div className="adventure">
@@ -74,13 +83,13 @@ export function Adventure({ s, view, open, close, care, pick, send, now, busy, b
     return (
       <div className="adventure">
         <div className="map">
-          <h1>Terras da Aurora</h1>
-          <button aria-label="Guia de batalha" className="bookHint" onClick={() => open('Academia')}>
+          <h1>{tr('Terras da Aurora')}</h1>
+          <button aria-label={tr('Guia de batalha')} className="bookHint" onClick={() => open('Academia')}>
             {art('u8', 41)}
           </button>
           <button style={{ bottom: '4%', left: '50%' }} onClick={() => open('Arena PvP')}>
             {art('league2', 53)}
-            <strong>Arena PvP</strong>
+            <strong>{tr('Arena PvP')}</strong>
           </button>
           {missions.map((m, i) => {
             const locked = i > 0 && !s.stars[i - 1]
@@ -95,7 +104,7 @@ export function Adventure({ s, view, open, close, care, pick, send, now, busy, b
                 }}
               >
                 {locked ? <Lock /> : art('j0', 58)}
-                <strong>{m.name}</strong>
+                <strong>{tr(m.name)}</strong>
                 <span>
                   {Array.from({ length: s.stars[i] }, (_, j) => (
                     <span key={j}>{art('j5', 22)}</span>
@@ -104,17 +113,17 @@ export function Adventure({ s, view, open, close, care, pick, send, now, busy, b
               </button>
             )
           })}
-          <p>Vença para liberar a próxima região</p>
+          <p>{tr('Vença para liberar a próxima região')}</p>
         </div>
         {exit}
       </div>
     )
   return (
     <div className="veil">
-      <section className="sheet" role="dialog" aria-label={view}>
+      <section className="sheet" role="dialog" aria-label={tr(view)}>
         <div className="head">
-          <h1>{view}</h1>
-          <button aria-label="Fechar" onClick={close}>
+          <h1>{tr(view)}</h1>
+          <button aria-label={tr('Fechar')} onClick={close}>
             <X />
           </button>
         </div>
@@ -125,21 +134,23 @@ export function Adventure({ s, view, open, close, care, pick, send, now, busy, b
         >
           {view === 'Equipe' && (
             <>
-              <h2>{mission.name}</h2>
-              <p>{mission.story}</p>
+              <h2>{tr(mission.name)}</h2>
+              <p>{tr(mission.story)}</p>
               <div className="foes">
                 {mission.team.map((i) => (
                   <span key={i}>
                     {art(sprite(i, mission.level), 63)}
-                    {names[i]}
+                    {tr(names[i])}
                   </span>
                 ))}
               </div>
               <p>
-                Uma estrela por aliado sobrevivente.{' '}
-                {s.animals.length === 2 && !region
-                  ? 'Aquaris completa o trio como convidado nesta região.'
-                  : 'Escolha três aliados alojados.'}
+                {tr('Uma estrela por aliado sobrevivente.')}{' '}
+                {tr(
+                  s.animals.length === 2 && !region
+                    ? 'Aquaris completa o trio como convidado nesta região.'
+                    : 'Escolha três aliados alojados.',
+                )}
               </p>
               <div className="inventory">
                 {team.map((p) => (
@@ -162,15 +173,15 @@ export function Adventure({ s, view, open, close, care, pick, send, now, busy, b
                 disabled={busy || ids.length !== (!region && s.animals.length === 2 ? 2 : 3)}
                 onClick={async () => {
                   sound()
-                  img('casts')
+                  atlasSheet()
                   img('arena')
                   if (await send({ op: 'start', index: region, ids })) close()
                 }}
               >
-                Entrar na arena
+                {tr('Entrar na arena')}
               </button>
               <button className="plain full" onClick={() => open('Mapa')}>
-                Ver mapa
+                {tr('Ver mapa')}
               </button>
             </>
           )}
@@ -178,13 +189,13 @@ export function Adventure({ s, view, open, close, care, pick, send, now, busy, b
             ['Arquipélago', 'Expedições', 'Mapa', 'Incubadora', 'Codex Mythica'].map((v, i) => (
               <button className="record" key={v} onClick={() => open(v)}>
                 {art(['u6', 'u5', 'j0', 'b1', 'u8'][i], 53)}
-                <strong>{i === 0 ? 'Ilhas e expansões' : i === 2 ? 'Mapa da campanha' : v}</strong>
+                <strong>{tr(i === 0 ? 'Ilhas e expansões' : i === 2 ? 'Mapa da campanha' : v)}</strong>
               </button>
             ))}
           {view === 'Santuário da Origem' &&
             (!s.buildings.some((b) => b.kind === 5) ? (
               <button className="cta full" onClick={() => pick(5)}>
-                Construir Santuário da Origem
+                {tr('Construir Santuário da Origem')}
               </button>
             ) : (
               <Sanctuary {...{ s, now, open, busy, care, pair, send }} setPair={P} />
@@ -201,7 +212,7 @@ function Fusion({ parents, species }: { parents: Pet[]; species: number }) {
     const canvas = ref.current!,
       g = canvas.getContext('2d')!,
       at = performance.now(),
-      atlas = img('casts'),
+      atlas = atlasSheet(),
       eggArt = img(egg(species))
     const bg = img('world9')
     let id = 0
@@ -244,15 +255,15 @@ function Fusion({ parents, species }: { parents: Pet[]; species: number }) {
         draw(eggArt, w * 0.5, y - size * 0.43, size * 0.68 * (1 - (1 - reveal) ** 3))
         g.globalAlpha = 1
       }
-      id = requestAnimationFrame(render)
+      id = later(render, 'Santuário')
     }
-    id = requestAnimationFrame(render)
-    return () => cancelAnimationFrame(id)
+    id = later(render, 'Santuário')
+    return () => cancel(id)
   }, [])
   return (
     <>
-      <canvas ref={ref} aria-label="Formação do ovo" />
-      <strong className="fusionTitle">Ovo em formação</strong>
+      <canvas ref={ref} aria-label={tr('Formação do ovo')} />
+      <strong className="fusionTitle">{tr('Ovo em formação')}</strong>
     </>
   )
 }
@@ -308,7 +319,7 @@ export function Arena({
   useEffect(() => {
     const el = canvas.current!,
       g = el.getContext('2d')!,
-      atlas = img('casts'),
+      atlas = atlasSheet(),
       replay = lastTurn.current !== f.turn
     let frame = 0,
       prev = 0,
@@ -317,15 +328,15 @@ export function Arena({
       landed = false
     if (replay) sound('strike', accelerated.current ? 1.68 : f.skill === 2 ? 0.86 : 1.08)
     const render = (ms: number) => {
-      frame = requestAnimationFrame(render)
-      if (document.hidden || ms - prev < 24) return
+      frame = later(render, 'Batalha')
+
       if (prev)
         progress = Math.min(
           1,
           progress + Math.min(ms - prev, 100) / (accelerated.current ? 535 : f.skill === 2 ? 1380 : 1070),
         )
       prev = ms
-      const u = prefs.still ? 1 : progress
+      const u = prefs.still || !quality.battle ? 1 : progress
       if (replay && u >= impactAt && !landed) {
         setDisplay(f)
         landed = true
@@ -338,9 +349,11 @@ export function Arena({
       const { w, h } = fit(el, g),
         impact = u < 1 ? Math.sin(Math.PI * u) : 0,
         shock = Math.max(0, (u - impactAt) / (1 - impactAt)),
-        kick = Math.sin(Math.PI * shock) * (1 - shock),
+        kick = quality.shake ? Math.sin(Math.PI * shock) * (1 - shock) : 0,
         bg = img('arena')
-      const z = Math.max(w / (bg.naturalWidth || 1), h / (bg.naturalHeight || 1)) * (1 + impact * 0.072)
+      const z =
+        Math.max(w / (bg.naturalWidth || 1), h / (bg.naturalHeight || 1)) *
+        (1 + impact * (quality.cinema ? 0.072 : 0))
       if (ready(bg))
         g.drawImage(
           bg,
@@ -349,7 +362,7 @@ export function Arena({
           bg.naturalWidth * z,
           bg.naturalHeight * z,
         )
-      if (impact) {
+      if (impact && quality.lighting && !options.noFlash) {
         g.fillStyle = 'rgba(13,10,45,' + impact * (f.skill === 2 ? 0.55 : 0.26) + ')'
         g.fillRect(0, 0, w, h)
       }
@@ -362,7 +375,7 @@ export function Arena({
         const [x, y] = xy(i),
           moving = i === f.source ? impact : 0,
           dragon = winged(p.species),
-          beat = prefs.still ? 5 : ms * 0.00185 + i
+          beat = !quality.creatures ? 5 : ms * 0.00185 + i
         const flight = dragon && (moving > 0 || beat % 9 < 3.35)
         const still = img(sprite(p.species, p.level)),
           anim =
@@ -386,10 +399,10 @@ export function Arena({
         const ratio = a.naturalHeight / a.naturalWidth || 1,
           ph = Math.min(sz * ratio, sz * 0.91),
           pw = ph / ratio
-        g.rotate(prefs.still ? 0 : 0.026 * Math.sin(ms * 0.004 + i) + moving * 0.21)
+        g.rotate(!quality.creatures ? 0 : 0.026 * Math.sin(ms * 0.004 + i) + moving * 0.21)
         g.globalAlpha = p.hp ? 1 : 1 - shock
         if (ready(a)) {
-          const path = roam(p.species, p.level, 6, 0, 1, ms * 0.001, i, prefs.still)
+          const path = roam(p.species, p.level, 6, 0, 1, ms * 0.001, i, !quality.creatures)
           path.x = 0
           path.y = 0
           path.jump = 0
@@ -406,7 +419,7 @@ export function Arena({
             { id: '', species: p.species, level: p.level, xp: 0 },
             { x: 0, y: 0 },
             path,
-            prefs.still,
+            !quality.creatures,
           )
         }
         g.restore()
@@ -422,7 +435,7 @@ export function Arena({
           y: sy - sz * (winged(source.species) ? 0.61 : 0.44),
         }
         spell(g, atlas, e, f.skill ?? 0, start, end, sz, u)
-        if (landed) {
+        if (landed && quality.damage) {
           g.save()
           g.font = '900 ' + Math.round(Math.min(38, Math.max(23, sz * 0.25))) + 'px system-ui'
           g.fillStyle = f.critical ? '#fff195' : '#fff'
@@ -441,21 +454,23 @@ export function Arena({
       }
       g.restore()
     }
-    frame = requestAnimationFrame(render)
-    return () => cancelAnimationFrame(frame)
+    frame = later(render, 'Batalha')
+    return () => cancel(frame)
   }, [f.turn])
   return (
     <div className="arena">
-      <canvas ref={canvas} aria-label="Arena elemental" />
+      <canvas ref={canvas} aria-label={tr('Arena elemental')} />
       <div className="battleTop">
         <button disabled={playing || busy || !!f.result} onClick={() => Xit(true)}>
-          Sair
+          {tr('Sair')}
         </button>
-        <strong>Rodada {display.round}</strong>
+        <strong>
+          {tr('Rodada')} {display.round}
+        </strong>
         <button aria-pressed={auto} onClick={() => A(!auto)}>
-          Auto
+          {tr('Auto')}
         </button>
-        <button onClick={() => V(!speed)}>{speed ? '2×' : '1×'}</button>
+        <button onClick={() => V(!speed)}>{tr(speed ? '2×' : '1×')}</button>
       </div>
       {display.units.map(
         (p, i) =>
@@ -474,17 +489,19 @@ export function Arena({
               <i>
                 <b style={{ width: (p.hp / p.max) * 100 + '%', background: i < 3 ? '#70ff95' : '#ff795e' }} />
               </i>
-              {p.burn ? 'Queima' : p.ice ? 'Fraqueza' : p.shield ? 'Escudo' : ''}
+              {tr(p.burn ? 'Queima' : p.ice ? 'Fraqueza' : p.shield ? 'Escudo' : '')}
             </button>
           ),
       )}
       <div className="battleBottom">
         <span>
-          {playing && display.turn !== f.turn
-            ? names[f.units[f.source].species] +
-              ' · ' +
-              (skills[f.units[f.source].species][(f.skill || 0) - 1] || 'Ataque')
-            : display.log}
+          {tr(
+            playing && display.turn !== f.turn
+              ? names[f.units[f.source].species] +
+                  ' · ' +
+                  (skills[f.units[f.source].species][(f.skill || 0) - 1] || 'Ataque')
+              : display.log,
+          )}
         </span>
         {!display.result && (
           <>
@@ -516,7 +533,7 @@ export function Arena({
                   onClick={() => attack(i)}
                 >
                   {art(['k9', 'r' + elements[id][0], 'j2'][i], 36)}
-                  {k}
+                  {tr(k)}
                 </button>
               ))}
             </div>
@@ -526,13 +543,15 @@ export function Arena({
       {((f.result && !playing) || exit || expired) && (
         <div className="outcome">
           <strong>
-            {expired ? 'Temporada encerrada' : exit ? 'Abandonar a batalha?' : win ? 'Vitória' : 'Derrota'}
+            {tr(
+              expired ? 'Temporada encerrada' : exit ? 'Abandonar a batalha?' : win ? 'Vitória' : 'Derrota',
+            )}
           </strong>
-          <b>{f.match ? 'Arena PvP · ' + f.match.defender : missions[f.region].name}</b>
+          <b>{f.match ? tr('Arena PvP ·') + ' ' + f.match.defender : tr(missions[f.region].name)}</b>
           {f.match && f.result && (
             <span>
-              {(f.match.change ?? 0) > 0 ? '+' : ''}
-              {f.match.change} pontos
+              {tr((f.match.change ?? 0) > 0 ? '+' : '')}
+              {f.match.change} {tr('pontos')}
             </span>
           )}
           {win && !f.match && (
@@ -543,12 +562,18 @@ export function Arena({
                 ))}
               </div>
               <span>
-                +{100 + f.region * 60} ouro · +{80 + f.region * 30} alimentos · +{f.stars} essência
+                +{100 + f.region * 60} {tr('ouro · +')}
+                {80 + f.region * 30} {tr('alimentos · +')}
+                {f.stars} {tr('essência')}
               </span>
-              {f.egg !== undefined && <b>Ovo de {names[f.egg]} na fila</b>}
+              {f.egg !== undefined && (
+                <b>
+                  {tr('Ovo de')} {names[f.egg]} {tr('na fila')}
+                </b>
+              )}
             </>
           )}
-          {exit && <button onClick={() => Xit(false)}>Continuar</button>}
+          {exit && <button onClick={() => Xit(false)}>{tr('Continuar')}</button>}
           <button
             className="cta"
             disabled={busy}
@@ -558,7 +583,13 @@ export function Arena({
               } else if (await send({ op: 'finish' })) close()
             }}
           >
-            {f.match ? (!expired && !f.result ? 'Confirmar desistência' : 'Voltar à arena') : 'Voltar à ilha'}
+            {tr(
+              f.match
+                ? !expired && !f.result
+                  ? 'Confirmar desistência'
+                  : 'Voltar à arena'
+                : 'Voltar à ilha',
+            )}
           </button>
         </div>
       )}

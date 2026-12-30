@@ -45,7 +45,7 @@ createServer(async (req, res) => {
       return
     }
     const path = url.pathname === '/' ? '/index.html' : url.pathname
-    if (!/^\/(index\.html|game\.(css|js)|art\/[\w.-]+\.(webp|mp3))$/.test(path)) return fail(404)
+    if (!/^\/(mythic-cache\.js|chunks\/[\w-]+\.js|index\.html|game\.(css|js)|art\/[\w.-]+\.(webp|mp3))$/.test(path)) return fail(404)
     const data = await readFile('dist/public' + path)
     res.writeHead(200, { 'Content-Type': mime[path.split('.').pop()], 'Cache-Control': 'no-store' })
     res.end(data)

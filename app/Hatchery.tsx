@@ -1,4 +1,5 @@
 'use client'
+import { tr, locale } from '../game/i18n'
 import { useState, useRef, useLayoutEffect, useEffect } from 'react'
 import { art, type Send } from './Care'
 import { type Island, type Building, capacity, room, label, cost, upgradeCost } from '../game/island'
@@ -7,6 +8,7 @@ import { eggAt, hatchMax, progress, unlocked, speedCost } from '../game/hatchery
 import { drawHall, duration, type Stage, type Birth } from '../game/cradle'
 import { NestSound } from '../game/nestSound'
 import { currencies, currencyNames, icons, incubation } from '../game/market'
+import { quality } from '../game/quality'
 import { prepare } from '../game/care'
 export type Common = {
   s: Island
@@ -18,7 +20,7 @@ export type Common = {
 }
 export type World = Common & { pick: (kind: number, e?: number) => void; still: boolean }
 const tabs = ['Incubadora', 'Reserva de Ovos', 'Melhorias']
-export const fmt = (n: number) => n.toLocaleString('pt-BR')
+export const fmt = (n: number) => n.toLocaleString(locale())
 export function time(ms: number) {
   const v = Math.ceil(Math.max(0, ms) / 1000)
   return v >= 60 ? Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0') : v + ' s'
@@ -26,7 +28,7 @@ export function time(ms: number) {
 const tag = (i: number) => (
   <span className="auraTag">
     {art('r' + elements[i][0], 26)}
-    {elements[i].map((e) => el[e]).join(' · ')} · {rarities[tier[i]]}
+    {tr(elements[i].map((e) => el[e]).join(' · '))} · {tr(rarities[tier[i]])}
   </span>
 )
 function muted() {
@@ -95,7 +97,13 @@ export function Hatchery({
   const more = tower?.level < hatchMax,
     gold = tower ? upgradeCost(tower) : cost[4]
   useLayoutEffect(() => {
-    scene.current = { level: tower?.level ?? 1, slots: tab === 0 ? slots : [], still, birth, flight }
+    scene.current = {
+      level: tower?.level ?? 1,
+      slots: tab === 0 ? slots : [],
+      still,
+      birth,
+      flight: quality.cinema ? flight : undefined,
+    }
   })
   useEffect(() => {
     const audio = (music.current = new NestSound())
@@ -183,7 +191,7 @@ export function Hatchery({
     const p = result?.animals.find((a) => a.species === e.species && !s.animals.some((q) => a.id === q.id))
     if (p) {
       H('')
-      reveal({ i: p.species, nest: n, id: p.id, start: performance.now(), skip: still })
+      reveal({ i: p.species, nest: n, id: p.id, start: performance.now(), skip: still || !quality.cinema })
     }
   }
   function select() {
@@ -199,7 +207,7 @@ export function Hatchery({
     <div
       className="hatchHall fantasy"
       role="dialog"
-      aria-label="Incubadora"
+      aria-label={tr('Incubadora')}
       onPointerDownCapture={() => music.current?.start()}
       onKeyDownCapture={() => music.current?.start()}
     >
@@ -210,7 +218,7 @@ export function Hatchery({
           <header className="hHead">
             <div className="hCoins">
               {currencies.map((c, j) => (
-                <span key={c} aria-label={currencyNames[j] + ' ' + fmt(s[c])}>
+                <span key={c} aria-label={tr(currencyNames[j] + ' ' + fmt(s[c]))}>
                   {art(icons[j], 32)}
                   {fmt(s[c])}
                 </span>
@@ -219,15 +227,19 @@ export function Hatchery({
             <div className="hTitle">
               <button
                 className="goBack"
-                aria-label="Voltar"
+                aria-label={tr('Voltar')}
                 onClick={() => (tab || choice !== undefined ? nav(0) : close())}
               >
                 {art('act13', 42)}
               </button>
               <div>
                 <h1>
-                  {tabs[tab]}
-                  <button onClick={() => open('Academia')} className="nestGuide" aria-label="Guia dos ovos">
+                  {tr(tabs[tab])}
+                  <button
+                    onClick={() => open('Academia')}
+                    className="nestGuide"
+                    aria-label={tr('Guia dos ovos')}
+                  >
                     {art('u8', 30)}
                   </button>
                 </h1>
@@ -235,7 +247,7 @@ export function Hatchery({
                   <div className="hLevel">
                     {labs.length > 1 && (
                       <button
-                        aria-label="Incubadora anterior"
+                        aria-label={tr('Incubadora anterior')}
                         onClick={() => {
                           nav(tab)
                           setLab(labs[(cur + labs.length - 1) % labs.length].id)
@@ -245,11 +257,12 @@ export function Hatchery({
                       </button>
                     )}
                     <span>
-                      {labs.length > 1 ? 'Torre ' + (cur + 1) + ' · ' : ''}Nível {tower.level}
+                      {tr(labs.length > 1 ? 'Torre ' + (cur + 1) + ' · ' : '')}
+                      {tr('Nível')} {tower.level}
                     </span>
                     {labs.length > 1 && (
                       <button
-                        aria-label="Próxima incubadora"
+                        aria-label={tr('Próxima incubadora')}
                         onClick={() => {
                           nav(tab)
                           setLab(labs[(cur + 1) % labs.length].id)
@@ -261,7 +274,11 @@ export function Hatchery({
                   </div>
                 )}
               </div>
-              <button className="hRound" aria-label={mute ? 'Ativar som' : 'Desativar som'} onClick={toggle}>
+              <button
+                className="hRound"
+                aria-label={tr(mute ? 'Ativar som' : 'Desativar som')}
+                onClick={toggle}
+              >
                 <svg viewBox="0 0 36 36" width="28" fill="#fff1ac">
                   <path d="M4 13H10L19 5V31L10 23H4Z" />
                   <path
@@ -285,16 +302,16 @@ export function Hatchery({
                     key={tower.id + n}
                     className={'hPoint ' + (locked ? 'hLocked' : done ? 'hReady' : e ? 'hGrowing' : 'hFree')}
                     disabled={choice !== undefined && (!!e || locked)}
-                    aria-label={
+                    aria-label={tr(
                       'Ninho ' +
-                      (n + 1) +
-                      ' · ' +
-                      (locked
-                        ? 'Desbloquear no nível ' + (n + 1)
-                        : i === undefined
-                          ? 'Incubar'
-                          : names[i] + (done ? ' · Nascer' : ' · Acelerar'))
-                    }
+                        (n + 1) +
+                        ' · ' +
+                        (locked
+                          ? 'Desbloquear no nível ' + (n + 1)
+                          : i === undefined
+                            ? 'Incubar'
+                            : names[i] + (done ? ' · Nascer' : ' · Acelerar')),
+                    )}
                     onClick={() => socket(n, nests[n])}
                   >
                     {e && !done ? (
@@ -305,14 +322,18 @@ export function Hatchery({
                         <i>
                           <em style={{ width: p * 100 + '%', background: colors[elements[e.species][0]] }} />
                         </i>
-                        <small>{art('u2', 17)} Acelerar</small>
+                        <small>
+                          {art('u2', 17)} {tr('Acelerar')}
+                        </small>
                       </span>
                     ) : (
                       <span className="hSign">
                         {locked ? (
-                          'Nível ' + (n + 1)
+                          tr('Nível') + ' ' + (n + 1)
                         ) : done ? (
-                          <>{art('act7', 25)} Nascer</>
+                          <>
+                            {art('act7', 25)} {tr('Nascer')}
+                          </>
                         ) : choice !== undefined ? (
                           'Colocar aqui'
                         ) : (
@@ -325,7 +346,7 @@ export function Hatchery({
               })}
               {choice !== undefined && (
                 <button className="hSelect" onClick={() => nav(1)}>
-                  {art(egg(s.eggs[choice]?.species ?? 0), 30)} Escolha um ninho livre
+                  {art(egg(s.eggs[choice]?.species ?? 0), 30)} {tr('Escolha um ninho livre')}
                 </button>
               )}
             </>
@@ -337,16 +358,16 @@ export function Hatchery({
                   <select
                     key={j}
                     value={j ? rarity : filter}
-                    aria-label={j ? 'Raridade' : 'Elemento'}
+                    aria-label={tr(j ? 'Raridade' : 'Elemento')}
                     onChange={(ev) => {
                       P(0)
                       ;(j ? R : A)(ev.target.value)
                     }}
                   >
-                    <option value="">{j ? 'Raridade' : 'Elemento'}</option>
+                    <option value="">{tr(j ? 'Raridade' : 'Elemento')}</option>
                     {labels.map((v, k) => (
                       <option key={k} value={k}>
-                        {v}
+                        {tr(v)}
                       </option>
                     ))}
                   </select>
@@ -364,14 +385,14 @@ export function Hatchery({
                       <>
                         <button
                           className="hRound"
-                          aria-label="Ovo anterior"
+                          aria-label={tr('Ovo anterior')}
                           onClick={() => P((matches.length + pos - 1) % matches.length)}
                         >
                           ‹
                         </button>
                         <button
                           className="hRound"
-                          aria-label="Próximo ovo"
+                          aria-label={tr('Próximo ovo')}
                           onClick={() => P((pos + 1) % matches.length)}
                         >
                           ›
@@ -382,16 +403,18 @@ export function Hatchery({
                   <h2>{names[show]}</h2>
                   {tag(show)}
                   <p>
-                    Incubação de {time(incubation(show))} · {batch.length} na reserva
+                    {tr('Incubação de')} {time(incubation(show))} · {batch.length} {tr('na reserva')}
                   </p>
                   <button className="hGold" onClick={select}>
-                    {first.ready > now
-                      ? 'Em formação · ' + time(first.ready - now)
-                      : !free
-                        ? 'Ver ninhos'
-                        : target !== undefined
-                          ? 'Incubar no ninho ' + (target + 1)
-                          : 'Escolher ninho'}
+                    {tr(
+                      first.ready > now
+                        ? 'Em formação · ' + time(first.ready - now)
+                        : !free
+                          ? 'Ver ninhos'
+                          : target !== undefined
+                            ? 'Incubar no ninho ' + (target + 1)
+                            : 'Escolher ninho',
+                    )}
                   </button>
                   {matches.length > 1 && (
                     <div className="hChoices">
@@ -406,20 +429,22 @@ export function Hatchery({
               ) : (
                 <div className="hEmpty">
                   {art(stock.length ? 'act3' : 'cradle', 195)}
-                  <h2>{stock.length ? 'Nenhum ovo com esses filtros' : 'Sua reserva está vazia'}</h2>
+                  <h2>{tr(stock.length ? 'Nenhum ovo com esses filtros' : 'Sua reserva está vazia')}</h2>
                   {stock.length ? (
                     <button className="hGold" onClick={() => nav(1)}>
-                      Limpar filtros
+                      {tr('Limpar filtros')}
                     </button>
                   ) : (
                     <>
                       <p>
-                        {s.eggs.length
-                          ? 'Os ovos já estão nos ninhos.'
-                          : 'Encontre um ovo no mercado ou cruze duas criaturas adultas.'}
+                        {tr(
+                          s.eggs.length
+                            ? 'Os ovos já estão nos ninhos.'
+                            : 'Encontre um ovo no mercado ou cruze duas criaturas adultas.',
+                        )}
                       </p>
                       <button className="hGold" onClick={s.eggs.length ? () => nav(0) : market}>
-                        {s.eggs.length ? 'Ver ninhos' : 'Mercado de Ovos'}
+                        {tr(s.eggs.length ? 'Ver ninhos' : 'Mercado de Ovos')}
                       </button>
                     </>
                   )}
@@ -436,11 +461,13 @@ export function Hatchery({
                 ))}
               </div>
               <h2>
-                {!tower
-                  ? 'Construa uma incubadora'
-                  : more
-                    ? 'Ninho ' + (tower.level + 1)
-                    : 'Santuário completo'}
+                {tr(
+                  !tower
+                    ? 'Construa uma incubadora'
+                    : more
+                      ? 'Ninho ' + (tower.level + 1)
+                      : 'Santuário completo',
+                )}
               </h2>
               {tower && (
                 <div className="hPreview">
@@ -453,16 +480,18 @@ export function Hatchery({
                 </div>
               )}
               <p>
-                {!tower
-                  ? 'Escolha um local na ilha para o primeiro ninho.'
-                  : more
-                    ? 'Nível ' +
-                      tower.level +
-                      ' → ' +
-                      (tower.level + 1) +
-                      ' · Um novo ninho e ' +
-                      (tower.level === 3 ? 'um altar de ouro.' : 'cristais no santuário.')
-                    : 'Os quatro ninhos estão disponíveis.'}
+                {tr(
+                  !tower
+                    ? 'Escolha um local na ilha para o primeiro ninho.'
+                    : more
+                      ? 'Nível ' +
+                        tower.level +
+                        ' → ' +
+                        (tower.level + 1) +
+                        ' · Um novo ninho e ' +
+                        (tower.level === 3 ? 'um altar de ouro.' : 'cristais no santuário.')
+                      : 'Os quatro ninhos estão disponíveis.',
+                )}
               </p>
               {!tower || more ? (
                 <>
@@ -477,50 +506,56 @@ export function Hatchery({
                       }
                     }}
                   >
-                    {tower ? 'Confirmar melhoria' : 'Posicionar'} {art('u0', 30)} {fmt(gold)}
+                    {tr(tower ? 'Confirmar melhoria' : 'Posicionar')} {art('u0', 30)} {fmt(gold)}
                   </button>
-                  {s.gold < gold && <p>Faltam {fmt(gold - s.gold)} de ouro.</p>}
+                  {s.gold < gold && (
+                    <p>
+                      {tr('Faltam')} {fmt(gold - s.gold)} {tr('de ouro.')}
+                    </p>
+                  )}
                 </>
               ) : (
                 <button className="hGold" onClick={() => nav(0)}>
-                  Ver ninhos
+                  {tr('Ver ninhos')}
                 </button>
               )}
               <small>
-                Limite da ilha · {s.eggs.length}/{hatchMax} ovos
+                {tr('Limite da ilha ·')} {s.eggs.length}/{hatchMax} {tr('ovos')}
               </small>
             </section>
           )}
-          <div className="hNav" role="navigation" aria-label="Áreas do santuário">
-            <button onClick={() => open('Santuário da Origem')} aria-label="Centro de Reprodução">
+          <div className="hNav" role="navigation" aria-label={tr('Áreas do santuário')}>
+            <button onClick={() => open('Santuário da Origem')} aria-label={tr('Centro de Reprodução')}>
               {art('b2', 54)}
-              <span>Cruzar</span>
+              <span>{tr('Cruzar')}</span>
             </button>
             {tabs.map((v, j) => (
-              <button key={v} aria-label={v} aria-pressed={tab === j} onClick={() => nav(j)}>
+              <button key={v} aria-label={tr(v)} aria-pressed={tab === j} onClick={() => nav(j)}>
                 {art(['b1', 'act7', 'act1'][j], 54)}
-                <span>{j === 1 ? 'Reserva' : v}</span>
+                <span>{tr(j === 1 ? 'Reserva' : v)}</span>
                 {j === 1 && stock.length > 0 && <b>{stock.length}</b>}
               </button>
             ))}
-            <button aria-label="Mercado de Ovos" onClick={market}>
+            <button aria-label={tr('Mercado de Ovos')} onClick={market}>
               {art('relics5', 54)}
-              <span>Mercado</span>
+              <span>{tr('Mercado')}</span>
             </button>
           </div>
         </div>
       )}
       {prompt && (
-        <div className="hConfirm" role="alertdialog" aria-label="Confirmar aceleração">
+        <div className="hConfirm" role="alertdialog" aria-label={tr('Confirmar aceleração')}>
           {art(egg(prompt.species), 165)}
           <h2>{names[prompt.species]}</h2>
           <p>
-            {ready
-              ? 'Esta etapa terminou.'
-              : (prompt.end ? 'Concluir incubação' : 'Concluir formação') +
-                ' agora por ' +
-                speedCost +
-                ' gema?'}
+            {tr(
+              ready
+                ? 'Esta etapa terminou.'
+                : (prompt.end ? 'Concluir incubação' : 'Concluir formação') +
+                    ' agora por ' +
+                    speedCost +
+                    ' gema?',
+            )}
           </p>
           {!ready && (
             <button
@@ -531,34 +566,36 @@ export function Hatchery({
                 ask(undefined)
               }}
             >
-              {s.gems < speedCost ? 'Gemas insuficientes' : 'Acelerar'} {art('u2', 30)} {speedCost}
+              {tr(s.gems < speedCost ? 'Gemas insuficientes' : 'Acelerar')} {art('u2', 30)} {speedCost}
             </button>
           )}
           <button className="hPlain" disabled={busy} onClick={() => ask(undefined)}>
-            {ready ? 'Continuar' : 'Cancelar'}
+            {tr(ready ? 'Continuar' : 'Cancelar')}
           </button>
         </div>
       )}
       {birth && !birth.skip && (
         <button className="hSkip" onClick={() => reveal({ ...birth, skip: true })}>
-          Pular
+          {tr('Pular')}
         </button>
       )}
       {birth?.skip && baby && (
         <div className="hReveal">
           <div className="hWho">
-            <h1>{names[i]}</h1>
+            <h1>{tr(names[i])}</h1>
             {tag(i)}
-            <strong>Filhote · Nível {baby.level}</strong>
+            <strong>
+              {tr('Filhote · Nível')} {baby.level}
+            </strong>
           </div>
           <div className="hDetails" inert={busy}>
             <div className="hStats">
               {params(i, baby.level).map((v, j) => (
                 <span key={j}>
-                  {['Vida', 'Ataque', 'Defesa', 'Velocidade', 'Crítico'][j]}
+                  {tr(['Vida', 'Ataque', 'Defesa', 'Velocidade', 'Crítico'][j])}
                   <b>
                     {v}
-                    {j === 4 ? '%' : ''}
+                    {tr(j === 4 ? '%' : '')}
                   </b>
                 </span>
               ))}
@@ -567,17 +604,22 @@ export function Hatchery({
               {art(sprite(i, 3), 43)}
               {art(sprite(i, 6), 54)}
               <span>
-                Jovem e adulto<strong>{skills[i].join(' · ')}</strong>
+                {tr('Jovem e adulto')}
+                <strong>{tr(skills[i].join(' · '))}</strong>
               </span>
             </div>
             {baby.home ? (
-              <p>Seu filhote está no habitat.</p>
+              <p>{tr('Seu filhote está no habitat.')}</p>
             ) : dest ? (
               <div className="hPlace">
-                <select aria-label="Habitat compatível" value={dest.id} onChange={(ev) => H(ev.target.value)}>
+                <select
+                  aria-label={tr('Habitat compatível')}
+                  value={dest.id}
+                  onChange={(ev) => H(ev.target.value)}
+                >
                   {homes.map((t) => (
                     <option key={t.id} value={t.id}>
-                      {label(t)} · Lar{' '}
+                      {tr(label(t))} {tr('· Lar')}{' '}
                       {s.buildings.filter((q) => q.kind < 3).findIndex((q) => q.id === t.id) + 1} ·{' '}
                       {s.animals.filter((a) => a.home === t.id).length}/{capacity(t)}
                     </option>
@@ -589,26 +631,26 @@ export function Hatchery({
                     if (await send({ op: 'relocate', id: baby.id, home: dest.id })) music.current?.play(1)
                   }}
                 >
-                  Colocar no habitat
+                  {tr('Colocar no habitat')}
                 </button>
               </div>
             ) : (
               <>
-                <p>Sem vaga compatível. Filhote salvo em Monstros.</p>
+                <p>{tr('Sem vaga compatível. Filhote salvo em Monstros.')}</p>
                 <button className="hGold" onClick={() => pick(2, elements[i][0])}>
-                  Construir habitat de {el[elements[i][0]]} {art('u0', 24)}
+                  {tr('Construir habitat de')} {tr(el[elements[i][0]])} {art('u0', 24)}
                   {cost[2]}
                 </button>
               </>
             )}
             <div className="hActions">
               <button onClick={() => reveal(undefined)}>
-                {baby.home ? 'Voltar aos ninhos' : 'Guardar na reserva'}
+                {tr(baby.home ? 'Voltar aos ninhos' : 'Guardar na reserva')}
               </button>
-              <button onClick={() => care(baby.id)}>Ver criatura</button>
+              <button onClick={() => care(baby.id)}>{tr('Ver criatura')}</button>
             </div>
             <div className="hActions">
-              <button onClick={() => open('Codex Mythica')}>Ver no Codex</button>
+              <button onClick={() => open('Codex Mythica')}>{tr('Ver no Codex')}</button>
             </div>
           </div>
         </div>

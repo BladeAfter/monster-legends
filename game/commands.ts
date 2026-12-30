@@ -1,3 +1,4 @@
+import { isLanguage, type Language } from './languages.ts'
 import { full } from './architect.ts'
 import { journal, record, ends, settings } from './academy.ts'
 import { achievements, discoveries, regions, milestones, eggChance } from './journey.ts'
@@ -36,6 +37,7 @@ export type Action = {
   nest?: number
   skill?: number
   auto?: boolean
+  language?: Language
   home?: string
 }
 export class Rule extends Error {}
@@ -99,8 +101,15 @@ export function apply(
       s.food += 10
       break
     case 'language':
-      valid(typeof a.auto === 'boolean')
-      training.english = a.auto
+      if (a.language !== undefined) {
+        valid(isLanguage(a.language), 'Idioma inválido.')
+        training.language = a.language
+        training.english = a.language === 'en'
+      } else {
+        valid(typeof a.auto === 'boolean')
+        training.english = a.auto
+        training.language = a.auto ? 'en' : 'pt'
+      }
       break
     case 'setting':
       valid(settings[i] && typeof a.auto === 'boolean')

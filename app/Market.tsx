@@ -1,4 +1,7 @@
 'use client'
+import { tr } from '../game/i18n'
+import { quality, dust } from '../game/quality'
+import { later, cancel, particles } from '../game/clock'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { art } from './Care'
 import { fmt, time, type World } from './Hatchery'
@@ -49,14 +52,14 @@ function Dust({ gift, still }: { gift?: Gift; still: boolean }) {
     let raf = 0,
       prev = 0
     const render = (ms: number) => {
-      raf = requestAnimationFrame(render)
-      if (ms - prev < 31 || document.hidden) return
+      raf = later(render, 'Mercado')
+
       prev = ms
       const { w, h } = fit(c, g),
         t = (ms - start) / 1000
       g.clearRect(0, 0, w, h)
       if (!still)
-        for (let i = 0; i < 44; i++)
+        for (let i = 0, n = particles(44); i < n; i++)
           glow(
             g,
             rand(i + 8) * w + 12 * Math.cos(i + t),
@@ -82,8 +85,8 @@ function Dust({ gift, still }: { gift?: Gift; still: boolean }) {
         }
       }
     }
-    raf = requestAnimationFrame(render)
-    return () => cancelAnimationFrame(raf)
+    raf = later(render, 'Mercado')
+    return () => cancel(raf)
   }, [gift, still])
   return <canvas ref={ref} aria-hidden />
 }
@@ -93,7 +96,7 @@ function Pedestal({ i }: { i: number }) {
     <span className="pedestal" style={{ '--light': colors[elements[i][0]] } as CSSProperties}>
       {art('stands' + Math.min(4, r), 177)}
       {art(egg(i), 150)}
-      {Array.from({ length: 4 + 2 * r }, (_, k) => (
+      {Array.from({ length: quality.elements ? dust(4 + 2 * r) : 0 }, (_, k) => (
         <i key={k} style={{ left: 12 + 76 * rand(k + 25) + '%', animationDelay: -k * 0.57 + 's' }} />
       ))}
     </span>
@@ -103,7 +106,7 @@ function Tier({ i }: { i: number }) {
   return (
     <span className="grade">
       {art(['k0', 'j4', 'u2', 'j2', 'j5', 'r9', 'r10'][tier[i]], 18)}
-      {rarities[tier[i]]}
+      {tr(rarities[tier[i]])}
     </span>
   )
 }
@@ -242,32 +245,33 @@ export function Market({
     <button className="marketRibbon" onClick={() => F(eggItem(daily.species, true))}>
       {art(egg(daily.species), 155)}
       <div>
-        <small>Oferta do dia</small>
-        <h2>{names[daily.species]}</h2>Ovo e 70 de comida
+        <small>{tr('Oferta do dia')}</small>
+        <h2>{names[daily.species]}</h2>
+        {tr('Ovo e 70 de comida')}
         <br />
-        {s.dailyOffer === daily.day ? 'Já adquirido' : funds(daily.price)}
+        {tr(s.dailyOffer === daily.day ? 'Já adquirido' : funds(daily.price))}
       </div>
       {art(sprite(daily.species, 1), 140)}
     </button>
   )
   return (
-    <div className="fantasy emporium" role="dialog" aria-label="Mercado">
+    <div className="fantasy emporium" role="dialog" aria-label={tr('Mercado')}>
       <div className="awning">
         <button
           className="goBack"
-          aria-label={action ? 'Voltar' : 'Fechar mercado'}
+          aria-label={tr(action ? 'Voltar' : 'Fechar mercado')}
           disabled={busy || !!gift}
           onClick={() => (action ? F(undefined) : close())}
         >
           {art('act13', 42)}
         </button>
-        <h1>Mercado</h1>
+        <h1>{tr('Mercado')}</h1>
         <div className="hCoins">
           {currencies.map((v, j) => (
             <button
               key={v}
               disabled={busy || !!gift}
-              aria-label={currencyNames[j] + ' ' + fmt(s[v])}
+              aria-label={tr(currencyNames[j] + ' ' + fmt(s[v]))}
               onClick={() => resource(j)}
             >
               {art(icons[j], 34)}
@@ -290,13 +294,13 @@ export function Market({
             {labels.map((v, j) => (
               <button key={v} aria-pressed={cat === j} onClick={() => go(j)}>
                 {art(images[j], 48)}
-                <span>{v}</span>
+                <span>{tr(v)}</span>
               </button>
             ))}
           </div>
           <button
             className="railNext"
-            aria-label={more ? 'Categorias anteriores' : 'Mais categorias'}
+            aria-label={tr(more ? 'Categorias anteriores' : 'Mais categorias')}
             onClick={() => M(!more)}
           >
             {art('act13', 31)}
@@ -307,8 +311,9 @@ export function Market({
             <div className="marketFront">
               <button className="marketHero" onClick={() => F(eggItem(9))}>
                 <div>
-                  <small>Ovo em destaque</small>
-                  <h2>Cosmora</h2>Fênix Cósmica
+                  <small>{tr('Ovo em destaque')}</small>
+                  <h2>Cosmora</h2>
+                  {tr('Fênix Cósmica')}
                   <br />
                   {funds(market[9])}
                 </div>
@@ -317,7 +322,7 @@ export function Market({
                 {[0, 1, 2].map((j) => (
                   <button key={j} onClick={() => resource(j)}>
                     {art(catalog[6 * j + 3].art, 110)}
-                    {currencyNames[j]}
+                    {tr(currencyNames[j])}
                   </button>
                 ))}
               </div>
@@ -325,15 +330,16 @@ export function Market({
               <button className="marketRibbon" onClick={() => F(building(14))}>
                 {art('furniture1', 129)}
                 <div>
-                  <small>Novidade na ilha</small>
-                  <h2>Centro de treinamento</h2>Arena PvP
+                  <small>{tr('Novidade na ilha')}</small>
+                  <h2>{tr('Centro de treinamento')}</h2>
+                  {tr('Arena PvP')}
                 </div>
               </button>
             </div>
           ) : cat === 6 ? (
             <div className="marketFront">
               {dailyBanner}
-              <p>Uma compra por dia na ilha. A seleção muda à meia-noite UTC.</p>
+              <p>{tr('Uma compra por dia na ilha. A seleção muda à meia-noite UTC.')}</p>
             </div>
           ) : (
             <>
@@ -342,7 +348,7 @@ export function Market({
                   {currencyNames.map((v, j) => (
                     <button aria-pressed={res === j} key={j} onClick={() => R(j)}>
                       {art(icons[j], 24)}
-                      {v}
+                      {tr(v)}
                     </button>
                   ))}
                 </div>
@@ -351,7 +357,7 @@ export function Market({
                 <div className="subCategories">
                   {types.slice(0, 3).map((v, j) => (
                     <button aria-pressed={scale === j} key={j} onClick={() => S(j)}>
-                      {v.slice(8)}
+                      {tr(v.slice(8))}
                     </button>
                   ))}
                 </div>
@@ -361,11 +367,12 @@ export function Market({
                   <button className="marketRibbon" onClick={() => open('Mapa')}>
                     {art('j2', 147)}
                     <div>
-                      <h2>Essência</h2>Ganhe em batalhas da campanha
+                      <h2>{tr('Essência')}</h2>
+                      {tr('Ganhe em batalhas da campanha')}
                     </div>
                   </button>
                   <button className="hGold" onClick={() => open('Arena PvP')}>
-                    Liga dos Guardiões
+                    {tr('Liga dos Guardiões')}
                   </button>
                 </div>
               )}
@@ -385,9 +392,9 @@ export function Market({
                     ) : (
                       art(v.key, 180)
                     )}
-                    <strong>{v.name}</strong>
-                    {cat === 3 && <small>{v.info}</small>}
-                    <small>{v.locked || details(v)}</small>
+                    <strong>{tr(v.name)}</strong>
+                    {cat === 3 && <small>{tr(v.info)}</small>}
+                    <small>{tr(v.locked || details(v))}</small>
                     {funds(v.price, v.pay)}
                   </button>
                 ))}
@@ -408,19 +415,21 @@ export function Market({
               art(action.key, 205)
             )}
           </div>
-          <h2>{action.name}</h2>
+          <h2>{tr(action.name)}</h2>
           {isEgg(action) && <Tier i={action.index} />}
-          <p>{action.info}</p>
+          <p>{tr(action.info)}</p>
           {action.op !== 'exchange' && (
             <strong>
-              {isEgg(action) ? 'Incubação · ' : ''}
-              {details(action)}
+              {tr(isEgg(action) ? 'Incubação · ' : '')}
+              {tr(details(action))}
             </strong>
           )}
-          <span>Seu saldo {funds(balance, action.pay)}</span>
-          {reason && <strong>{reason}</strong>}
+          <span>
+            {tr('Seu saldo')} {funds(balance, action.pay)}
+          </span>
+          {reason && <strong>{tr(reason)}</strong>}
           <button className="hGold" disabled={busy || !!reason} onClick={() => commit(action)}>
-            {action.op === 'build' ? 'Posicionar' : isEgg(action) ? 'Comprar' : 'Trocar'}{' '}
+            {tr(action.op === 'build' ? 'Posicionar' : isEgg(action) ? 'Comprar' : 'Trocar')}{' '}
             {art(icons[action.pay], 24)} {fmt(action.price)}
           </button>
           {reason && (
@@ -430,22 +439,22 @@ export function Market({
                 action.locked === 'Fila de ovos cheia' ? open('Incubadora') : resource(action.pay)
               }
             >
-              {action.locked === 'Fila de ovos cheia' ? 'Abrir incubadora' : 'Recursos'}
+              {tr(action.locked === 'Fila de ovos cheia' ? 'Abrir incubadora' : 'Recursos')}
             </button>
           )}
           <button className="hPlain" disabled={busy} onClick={() => F(undefined)}>
-            Voltar à loja
+            {tr('Voltar à loja')}
           </button>
         </div>
       )}
       {gift && (
         <div className="inspection won">
           {art(gift.key, 220)}
-          <h2>{gift.title}</h2>
-          {gift.currency === undefined && <p>Enviado à incubadora</p>}
+          <h2>{tr(gift.title)}</h2>
+          {gift.currency === undefined && <p>{tr('Enviado à incubadora')}</p>}
         </div>
       )}
-      <Dust {...{ gift, still }} />
+      {quality.particles > 0 && quality.animations && <Dust {...{ gift, still }} />}
     </div>
   )
 }

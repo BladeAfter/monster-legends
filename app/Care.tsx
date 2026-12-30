@@ -1,4 +1,6 @@
 'use client'
+import { tr, locale } from '../game/i18n'
+import { url as asset } from '../game/media'
 import { useState, useRef, useLayoutEffect, useEffect, type CSSProperties, type PointerEvent } from 'react'
 import { Pencil, Info, Star, Volume2, VolumeX, X, Play } from 'lucide-react'
 import { CareWorld, sound, img } from '../game/care'
@@ -23,7 +25,7 @@ import { label, room, type Island, type Pet } from '../game/island'
 import type { Action } from '../game/commands'
 export type Send = (a: Action) => Promise<Island | null>
 export const art = (k: string, n = 38) => (
-  <img draggable={false} src={'/art/' + k + '.webp'} width={n} height={n} alt="" />
+  <img decoding="async" loading="lazy" draggable={false} src={asset(k)} width={n} height={n} alt="" />
 )
 const wait = (n: number) => new Promise<void>((r) => setTimeout(r, n))
 export function Care({
@@ -187,7 +189,7 @@ export function Care({
     <div className={'care ' + (cinema ? 'cinema' : '')} style={{ '--magic': colors[e] } as CSSProperties}>
       <canvas
         ref={canvas}
-        aria-label={'Cenário de ' + names[id]}
+        aria-label={tr('Cenário de ' + names[id])}
         onPointerDown={(ev) => {
           sound()
           origin.current = point(ev)
@@ -202,7 +204,7 @@ export function Care({
         }}
       />
       <div className="careTop">
-        <button aria-label="Voltar à ilha" disabled={busy || !!anim} onClick={close}>
+        <button aria-label={tr('Voltar à ilha')} disabled={busy || !!anim} onClick={close}>
           {art('k14', 46)}
         </button>
         <div className="identity">
@@ -214,7 +216,7 @@ export function Care({
             {elements[id].map((v) => (
               <span key={v}>{art('r' + v, 27)}</span>
             ))}
-            {el[e]}{' '}
+            {tr(el[e])}{' '}
             <b
               style={{
                 color: ['#b9f9bf', '#6efafe', '#c3cdff', '#ffabed', '#ffe48e', '#ffb19e', '#b6fcff'][
@@ -222,22 +224,22 @@ export function Care({
                 ],
               }}
             >
-              {rarities[tier[id]]}
+              {tr(rarities[tier[id]])}
             </b>
           </div>
         </div>
         <div className="rightCare">
           <span>
             {art('u1', 36)}
-            {s.food.toLocaleString('pt-BR')}
+            {s.food.toLocaleString(locale())}
           </span>
-          <button aria-label="Informações" disabled={!!anim} onClick={() => M('info')}>
+          <button aria-label={tr('Informações')} disabled={!!anim} onClick={() => M('info')}>
             <Info />
           </button>
           <button
             disabled={busy || !!anim}
             onClick={() => send({ op: 'favorite', id: p.id })}
-            aria-label="Favoritar"
+            aria-label={tr('Favoritar')}
             aria-pressed={!!p.favorite}
           >
             <Star fill={p.favorite ? '#ffc332' : '#26180b55'} color="#ffec9a" />
@@ -249,7 +251,7 @@ export function Care({
           key={n}
           disabled={!!anim || busy}
           className={'cycle ' + (n > 0 ? 'right' : '')}
-          aria-label={n > 0 ? 'Próxima criatura' : 'Criatura anterior'}
+          aria-label={tr(n > 0 ? 'Próxima criatura' : 'Criatura anterior')}
           onClick={() => go(n)}
         >
           {art('k14', 34)}
@@ -257,7 +259,7 @@ export function Care({
       ))}
       {more && (
         <div className="more">
-          <button aria-label="Fechar informações" onClick={() => M('')}>
+          <button aria-label={tr('Fechar informações')} onClick={() => M('')}>
             <X />
           </button>
           {more === 'name' ? (
@@ -274,13 +276,13 @@ export function Care({
                 value={name}
                 onChange={(ev) => N(ev.target.value)}
               />
-              <button>Salvar</button>
+              <button>{tr('Salvar')}</button>
             </form>
           ) : (
             <>
-              <strong>{family[id]}</strong>
+              <strong>{tr(family[id])}</strong>
               <p>
-                {home ? label(home) : 'Reserva'} · {p.xp} XP
+                {tr(home ? label(home) : 'Reserva')} · {p.xp} XP
               </p>
               {s.buildings
                 .filter((b) => room(s, b, id) && p.home !== b.id)
@@ -291,7 +293,7 @@ export function Care({
                       if (await send({ op: 'relocate', id: p.id, home: b.id })) M('')
                     }}
                   >
-                    Mudar para {label(b)} · Nv. {b.level} · Lar{' '}
+                    {tr('Mudar para')} {tr(label(b))} {tr('· Nv.')} {b.level} {tr('· Lar')}{' '}
                     {s.buildings.filter((a) => a.kind < 3).findIndex((a) => a.id === b.id) + 1}
                   </button>
                 ))}
@@ -302,7 +304,7 @@ export function Care({
                 }}
               >
                 {mute ? <VolumeX /> : <Volume2 />}
-                {mute ? 'Ativar som' : 'Silenciar'}
+                {tr(mute ? 'Ativar som' : 'Silenciar')}
               </button>
             </>
           )}
@@ -311,9 +313,11 @@ export function Care({
       {['level', 'gain'].includes(anim) && <div className="rise">+10 XP</div>}
       {anim === 'reveal' && (
         <div className="reveal">
-          <small>EVOLUÇÃO • NV. {l}</small>
+          <small>
+            {tr('EVOLUÇÃO • NV.')} {l}
+          </small>
           <strong>
-            {names[id]} · {form(l)}
+            {names[id]} · {tr(form(l))}
           </strong>
           {changes(gain)}
         </div>
@@ -324,16 +328,18 @@ export function Care({
             <>
               <div className="growth">
                 <div className="crest">
-                  <small>NV.</small>
+                  <small>{tr('NV.')}</small>
                   {l}
                 </div>
                 <div className="scale">
                   <div>
-                    <b>{form(l)}</b>
+                    <b>{tr(form(l))}</b>
                     <span>
-                      {l === 30
-                        ? 'Máximo'
-                        : display.xp + (anim === 'gain' ? 10 : 0) + ' / ' + (display.xp + 10) + ' XP'}
+                      {tr(
+                        l === 30
+                          ? 'Máximo'
+                          : display.xp + (anim === 'gain' ? 10 : 0) + ' / ' + (display.xp + 10) + ' XP',
+                      )}
                     </span>
                   </div>
                   <div className="gauge">
@@ -348,7 +354,7 @@ export function Care({
               </div>
               <button
                 className="meal"
-                aria-label="Alimentar"
+                aria-label={tr('Alimentar')}
                 aria-disabled={!can || !!anim}
                 onPointerDown={press}
                 onPointerMove={drag}
@@ -360,7 +366,7 @@ export function Care({
                 }}
               >
                 {art('u1', 48)}
-                {l === 30 ? 'Nível máximo' : 'Alimentar'}
+                {tr(l === 30 ? 'Nível máximo' : 'Alimentar')}
                 {l < 30 && (
                   <span>
                     {l * 10}
@@ -369,13 +375,15 @@ export function Care({
                 )}
               </button>
               <div className="hint">
-                {can
-                  ? 'Segure para repetir ou arraste até a boca'
-                  : l === 30
-                    ? 'Forma adulta alcançada'
-                    : s.food < 10 * p.level
-                      ? 'Colha mais alimentos na fazenda'
-                      : 'Ganhe essências na campanha'}
+                {tr(
+                  can
+                    ? 'Segure para repetir ou arraste até a boca'
+                    : l === 30
+                      ? 'Forma adulta alcançada'
+                      : s.food < 10 * p.level
+                        ? 'Colha mais alimentos na fazenda'
+                        : 'Ganhe essências na campanha',
+                )}
               </div>
             </>
           ) : tab === 1 ? (
@@ -384,10 +392,10 @@ export function Care({
                 <div key={i}>
                   {art('k' + (4 + i), 29)}
                   <div>
-                    {['Vida', 'Ataque', 'Defesa', 'Velocidade', 'Crítico'][i]}
+                    {tr(['Vida', 'Ataque', 'Defesa', 'Velocidade', 'Crítico'][i])}
                     <b>
                       {v}
-                      {i === 4 ? '%' : ''}
+                      {tr(i === 4 ? '%' : '')}
                       {gain[i] > 0 && <em> +{gain[i]}</em>}
                     </b>
                     <div className="gauge">
@@ -401,15 +409,15 @@ export function Care({
             <div className="spells">
               <div>
                 {actions.map((v, i) => (
-                  <button key={i} aria-label={v} aria-pressed={i === ability} onClick={() => A(i)}>
+                  <button key={i} aria-label={tr(v)} aria-pressed={i === ability} onClick={() => A(i)}>
                     {art(icons[i], 40)}
                   </button>
                 ))}
               </div>
               <strong>
-                {actions[ability]} · {el[e]}
+                {tr(actions[ability])} · {tr(el[e])}
               </strong>
-              <p>{detail[ability]}</p>
+              <p>{tr(detail[ability])}</p>
               <button
                 onClick={() => {
                   sound()
@@ -417,7 +425,7 @@ export function Care({
                 }}
               >
                 <Play size={15} fill="currentColor" />
-                Prévia · {['Sem recarga', '2 turnos', 'Passiva', '2 cargas'][ability]}
+                {tr('Prévia ·')} {tr(['Sem recarga', '2 turnos', 'Passiva', '2 cargas'][ability])}
               </button>
             </div>
           ) : (
@@ -427,15 +435,15 @@ export function Care({
                   <div key={v} className={j === i ? 'current' : ''}>
                     {art(sprite(id, v), 54)}
                     <small>
-                      {form(v)} · {v}
+                      {tr(form(v))} · {v}
                     </small>
                   </div>
                 ))}
               </div>
-              <strong>{j === 2 ? 'Forma adulta alcançada' : 'Próxima forma no nível ' + dest}</strong>
+              <strong>{tr(j === 2 ? 'Forma adulta alcançada' : 'Próxima forma no nível ' + dest)}</strong>
               {j !== 2 && changes(next.map((v, i) => v - stats[i]))}
               <small>
-                {j === 2 ? 'Reprodução liberada' : 'Todas as habilidades disponíveis desde o nascimento'}
+                {tr(j === 2 ? 'Reprodução liberada' : 'Todas as habilidades disponíveis desde o nascimento')}
               </small>
             </div>
           )}
@@ -452,7 +460,7 @@ export function Care({
               }}
             >
               {art('k' + i, 42)}
-              {v}
+              {tr(v)}
             </button>
           ))}
         </div>

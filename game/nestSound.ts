@@ -1,3 +1,5 @@
+import { quality, curtain, audioVolume } from './quality'
+import { url, offlineMusic } from './media'
 import { prefs } from './care'
 export class NestSound {
   ctx?: AudioContext
@@ -6,7 +8,7 @@ export class NestSound {
   stopped = false
   sync = () => {
     if (!this.ctx || this.stopped) return
-    if (document.hidden || !this.enabled) void this.ctx.suspend().catch(() => {})
+    if (curtain() || !this.enabled) void this.ctx.suspend().catch(() => {})
     else void this.ctx.resume().catch(() => {})
   }
   start() {
@@ -17,35 +19,49 @@ export class NestSound {
     }
     const ctx = (this.ctx = new AudioContext())
     document.addEventListener('visibilitychange', this.sync)
+    window.addEventListener('origins:visibility', this.sync)
     this.sync()
     const decode = (k: string) =>
-      fetch('/art/' + k + '.mp3')
+      fetch(url(k + '.mp3'))
         .then((r) => r.arrayBuffer())
         .then((d) => ctx.decodeAudioData(d))
-    decode('nest')
-      .then((b) => (this.effects = b))
-      .catch(() => {})
-    decode('dawn')
-      .then((buffer) => {
-        if (this.stopped || !prefs.music) return
-        const node = ctx.createBufferSource(),
-          gain = ctx.createGain()
-        node.buffer = buffer
-        node.loop = true
-        gain.gain.value = 0.23
-        node.connect(gain).connect(ctx.destination)
-        node.start()
-      })
-      .catch(() => {})
+    if (quality.data > 0 && prefs.fx && [2, 4, 6].some(audioVolume))
+      decode('nest')
+        .then((b) => (this.effects = b))
+        .catch(() => {})
+    if (prefs.music && audioVolume(1) && (quality.data >= 2 || offlineMusic()))
+      decode('dawn')
+        .then((buffer) => {
+          if (this.stopped || !prefs.music) return
+          const node = ctx.createBufferSource(),
+            gain = ctx.createGain()
+          node.buffer = buffer
+          node.loop = true
+          gain.gain.value = 0.23 * audioVolume(1)
+          node.connect(gain).connect(ctx.destination)
+          node.start()
+        })
+        .catch(() => {})
   }
   play(n: number, rate = 1) {
     const ctx = this.ctx
-    if (!prefs.fx || !this.enabled || !ctx || !this.effects || this.stopped || document.hidden) return
+    const level = audioVolume(n >= 4 ? 2 : n === 0 ? 4 : 6)
+    if (
+      !level ||
+      curtain() ||
+      !prefs.fx ||
+      !this.enabled ||
+      !ctx ||
+      !this.effects ||
+      this.stopped ||
+      document.hidden
+    )
+      return
     const source = ctx.createBufferSource(),
       vol = ctx.createGain()
     source.buffer = this.effects
     source.playbackRate.value = rate
-    vol.gain.setValueAtTime(n === 0 ? 0.23 : 0.55, ctx.currentTime)
+    vol.gain.setValueAtTime(level * (n === 0 ? 0.23 : 0.55), ctx.currentTime)
     vol.gain.linearRampToValueAtTime(0.001, ctx.currentTime + 1.42 / rate)
     source.connect(vol).connect(ctx.destination)
     source.start(0, n * 1.5, 1.45)
@@ -61,6 +77,7 @@ export class NestSound {
   }
   dispose() {
     document.removeEventListener('visibilitychange', this.sync)
+    window.removeEventListener('origins:visibility', this.sync)
     this.stopped = true
     void this.ctx?.close().catch(() => {})
   }

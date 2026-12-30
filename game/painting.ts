@@ -1,26 +1,14 @@
+import { tr, locale } from './i18n'
+import { quality } from './quality'
+import { particles } from './clock'
 import { glow, img, prepare, rand, ready } from './care'
-import { type Island, type Pos, tileArt } from './island'
-import { sprite } from './lore'
-import { additions, ground, terrain } from './landscape'
+import { type Island, type Pos } from './island'
+
+import { ground, terrain } from './landscape'
 
 export async function loadIsland(s: Island) {
-  const keys = new Set([
-    'isle',
-    'sky',
-    'act11',
-    'u1',
-    'u0',
-    'e6',
-    'e0',
-    'e1',
-    'e2',
-    'e5',
-    'b7',
-    'b6',
-    'e3',
-    ...s.buildings.flatMap((b) => [tileArt(b), ...additions(b).map((v) => v.k)]),
-    ...s.animals.map((a) => sprite(a.species, a.level)),
-  ])
+  // Decorations, buildings and creatures are requested only by visible scene bins.
+  const keys = new Set(['isle', 'sky'])
   await Promise.all([...keys].map(prepare))
 }
 type Brush = CanvasRenderingContext2D
@@ -28,12 +16,14 @@ export function scenery(g: Brush, w: number, h: number, eye: Pos, t: number) {
   const W = Math.max(w, h * 1.5) * 1.15
   const x = (eye.x - 768) * 0.00004,
     y = (eye.y - 451) * 0.000032
-  g.imageSmoothingEnabled = true
-  g.imageSmoothingQuality = 'high'
+  g.imageSmoothingEnabled = quality.aa
+  g.imageSmoothingQuality = quality.models > 1 ? 'high' : 'low'
   g.fillStyle = '#87cefb'
   g.fillRect(0, 0, w, h)
-  g.drawImage(img('sky'), w * 0.5 - W * (0.5 + x * 0.72), h * 0.5 - (W / 3) * (1 + y), W, W / 1.5)
-  for (let i = 0; i < 10; i++) {
+  if (ready(img('sky')))
+    g.drawImage(img('sky'), w * 0.5 - W * (0.5 + x * 0.72), h * 0.5 - (W / 3) * (1 + y), W, W / 1.5)
+  if (!quality.clouds || !quality.decor) return
+  for (let i = 0; i < (quality.distance < 2 ? 3 : 10); i++) {
     const v = i % 4,
       a = img('wisp' + v)
     if (!ready(a)) continue
@@ -51,20 +41,15 @@ export function scenery(g: Brush, w: number, h: number, eye: Pos, t: number) {
   g.globalAlpha = 1
 }
 export function island(g: Brush, t: number) {
+  if (!ready(img('isle'))) return
   const corner = ground(0, 0)
-  g.drawImage(
-    img('isle'),
-    corner.x,
-    corner.y,
-    terrain.width * terrain.scale,
-    terrain.height * terrain.scale,
-  )
-  if (!t) return
+  g.drawImage(img('isle'), corner.x, corner.y, terrain.width * terrain.scale, terrain.height * terrain.scale)
+  if (!t || !quality.falls || !quality.water) return
   for (const [left, top, drift] of [
     [226, 481, -12],
     [1281, 505, 34],
   ]) {
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < (quality.water + 1) * 8; i++) {
       const u = (t * 0.77 + rand(i)) % 1,
         p = ground(left + drift * Math.min(1, u * 3) + rand(i + 55) * 47 - 24, top + u * 173)
       g.strokeStyle = 'rgba(231,255,255,' + 0.6 * Math.sin(u * Math.PI) + ')'
@@ -73,7 +58,7 @@ export function island(g: Brush, t: number) {
       g.moveTo(p.x, p.y)
       g.lineTo(p.x + (u < 0.3 ? drift * 0.15 : 0), p.y + 12 + rand(i + 9) * 42)
       g.stroke()
-      if (i < 8) {
+      if (quality.particles && quality.bloom && i < quality.particles * 2) {
         const mist = ground(left + drift + rand(i + 9) * 68 - 34, top + 178 - u * 36)
         glow(g, mist.x, mist.y, 55 + u * 60, '#ecffff36')
       }
@@ -95,7 +80,7 @@ export function gild(g: Brush, a: HTMLImageElement, x: number, y: number, w: num
     source = a
   }
   g.save()
-  g.shadowBlur = 12
+  g.shadowBlur = quality.bloom ? 12 : 0
   g.shadowColor = '#ffad18'
   for (let i = 0; i < 8; i++) {
     const d = Math.min(w * 0.055, 2.2 / z)
@@ -112,8 +97,8 @@ export function fly(g: Brush, r: Reward, origin: Pos, ms: number, still: boolean
     y = dest.top + dest.height * 0.5
   const a = img(r.food ? 'u1' : 'act11')
   g.save()
-  if (!still) {
-    for (let i = 0; i < 24; i++) {
+  if (!still && quality.animations) {
+    for (let i = 0, max = particles(24); i < max; i++) {
       const u = Math.min(1, ms / 850),
         angle = i * 2.4,
         dx = Math.cos(angle) * (30 + rand(i) * 65),
@@ -142,7 +127,7 @@ export function fly(g: Brush, r: Reward, origin: Pos, ms: number, still: boolean
   g.strokeStyle = '#64340d'
   g.lineWidth = 5
   g.lineJoin = 'round'
-  const label = '+' + r.amount.toLocaleString('pt-BR'),
+  const label = '+' + r.amount.toLocaleString(locale()),
     top = origin.y - 18 - (still ? 0 : Math.min(45, ms * 0.068))
   g.strokeText(label, origin.x, top)
   g.fillText(label, origin.x, top)
