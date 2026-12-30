@@ -1,1 +1,14 @@
 node_modules/
+dist/
+.wrangler/
+.env*
+.dev.vars*
+*.sqlite*
+*.db*
+*.pem
+*.tsbuildinfo
+*.log
+.DS_Store
+coverage/
+
+/public/art/*.q[0-4].webp
