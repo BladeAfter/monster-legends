@@ -13,7 +13,9 @@ npm run dev
 
 Abra [a ilha](http://127.0.0.1:4174/), [a incubadora](http://127.0.0.1:4174/?incubadora=1), [o mercado](http://127.0.0.1:4174/?mercado=1) ou [a Academia](http://127.0.0.1:4174/?academia=1). Reinicie o comando depois de editar o código.
 
-A prévia local funciona apenas em 127.0.0.1. Ela assina uma sessão de desenvolvimento com uma chave efêmera e grava o progresso em `preview.sqlite`, ignorado pelo Git. O Worker distribuído não inclui esse servidor local. Nenhum progresso de contas reais acompanha o repositório.
+A prévia local aceita `localhost` e `127.0.0.1`. Para reproduzir o ambiente do Lovable, execute `npm run dev -- --port 8080`. Nessa porta o servidor escuta em `0.0.0.0` para receber a conexão do proxy. Nas outras portas ele usa `127.0.0.1` por padrão. Os argumentos `--host` e `--port` têm prioridade sobre as variáveis `HOST` e `PORT`. Use `--host 127.0.0.1` para limitar o acesso ao próprio computador mesmo na porta 8080.
+
+O servidor reconhece o endereço HTTPS da prévia do projeto vinculado. Para outro proxy, defina `PREVIEW_ORIGIN` com a origem completa, por exemplo `https://preview.example.org`. O servidor local usa uma conta de desenvolvimento compartilhada com uma chave efêmera e grava o progresso em `preview.sqlite`, ignorado pelo Git. Use apenas em ambientes de teste confiáveis. O Worker distribuído mantém a autenticação do Telegram e não inclui esse servidor local.
 
 ## Compilação e validação
 
