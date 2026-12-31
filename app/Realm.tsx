@@ -13,7 +13,7 @@ import { names, sprite, stage } from '../game/lore'
 import { portrait } from '../game/bamboo'
 import { img, ready, sound, shadow } from '../game/care'
 import { resident } from '../game/pasture'
-import { roam, residentArt } from '../game/motion'
+import { anchor, roam, residentArt } from '../game/motion'
 import { Amount } from './BuildingDock'
 export type Identity = { name: string; photo?: string }
 export type RealmProps = {
@@ -98,26 +98,14 @@ export function Actor({
       frame = later(render)
       if (document.hidden || !ready(a)) return
       const t = ms / 1000
-      const r = roam(i, l, 6, 0, 1, t, 1, fixed, quality.play)
-      r.x = 0
-      r.y = 0
-      r.face = 1
-      r.turning = 0
-      r.jump = 0
-      r.sleep = 0
-      const w = Math.min(428, (355 * a.naturalWidth) / a.naturalHeight)
+      const r = anchor(roam(i, l, 6, 0, 1, t, 1, fixed, quality.play))
+      const w = Math.min(416, (336 * a.naturalWidth) / a.naturalHeight)
       g.setTransform(1, 0, 0, 1, 0, 0)
       g.clearRect(0, 0, cv.width, cv.height)
       g.scale(cv.width / 520, cv.height / 420)
       g.imageSmoothingEnabled = quality.aa
       g.translate(260, 380)
       if (move || i !== 0) {
-        if (!move) {
-          r.walk = r.lift = 0
-          r.paws.forEach((p) => {
-            p.x = p.lift = p.slope = p.tilt = 0
-          })
-        }
         g.scale(w / r.sz, w / r.sz)
         resident(g, { id: '', species: i, level: l, xp: 0 }, { x: 0, y: 0 }, r, fixed)
       } else {

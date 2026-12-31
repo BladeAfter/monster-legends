@@ -7,7 +7,7 @@ const atlasSheet = () =>
   quality.elements && quality.battle === 2 && !options.noFlash ? img('casts') : undefined
 import { impactAt, spell } from '../game/spells'
 import { resident } from '../game/pasture'
-import { roam, winged, flightKey, poseKey } from '../game/motion'
+import { anchor, roam, winged, residentArt, poseKey } from '../game/motion'
 import { useState, useEffect, useRef } from 'react'
 import { Check, Lock, X } from 'lucide-react'
 import { type Island, type Pet, type Building } from '../game/island'
@@ -29,7 +29,7 @@ import {
 import { Sanctuary } from './Sanctuary'
 import { type Battle } from '../game/combat'
 import { art, type Send } from './Care'
-import { prefs, img, fit, shadow, sound, ready } from '../game/care'
+import { prefs, img, fit, sound, ready } from '../game/care'
 type Props = {
   s: Island
   view: string
@@ -376,18 +376,16 @@ export function Arena({
           moving = i === f.source ? impact : 0,
           dragon = winged(p.species),
           beat = !quality.creatures ? 5 : ms * 0.00185 + i
-        const flight = dragon && (moving > 0 || beat % 9 < 3.35)
-        const still = img(sprite(p.species, p.level)),
-          anim =
-            dragon || moving > 0 || beat % 7 < 1.9
-              ? img(flight ? flightKey(p.species, p.level, beat) : poseKey(p.species, p.level, beat * 0.69))
-              : still,
-          a = ready(anim) ? anim : still
+        const air =
+          dragon && quality.creatures
+            ? Math.max(moving, beat % 9 < 3.35 ? Math.sin((Math.PI * (beat % 9)) / 3.35) : 0)
+            : 0
+        const anim = img(residentArt(p.species, p.level))
+        const a = ready(anim) ? anim : img(sprite(p.species, p.level))
         g.save()
         g.translate(x, y)
         if (i >= 3) g.scale(-1, 1)
         g.translate(moving * sz * 0.46 + (f.hit === i ? Math.sin(u * 50) * kick * 19 : 0), 0)
-        shadow(g, 0, 0, sz * 0.54)
         if ((u < 1 ? f.source : f.actor) === i && (!f.result || u < 1)) {
           g.strokeStyle = '#fff49b'
           g.lineWidth = 3
@@ -395,19 +393,17 @@ export function Arena({
           g.ellipse(0, 0, sz * 0.42, sz * 0.088, 0, 0, 7)
           g.stroke()
         }
-        if (flight) g.translate(0, -sz * (0.123 + 0.065 * Math.sin(beat * 6.283) + 0.16 * moving))
         const ratio = a.naturalHeight / a.naturalWidth || 1,
           ph = Math.min(sz * ratio, sz * 0.91),
           pw = ph / ratio
         g.rotate(!quality.creatures ? 0 : 0.026 * Math.sin(ms * 0.004 + i) + moving * 0.21)
         g.globalAlpha = p.hp ? 1 : 1 - shock
         if (ready(a)) {
-          const path = roam(p.species, p.level, 6, 0, 1, ms * 0.001, i, !quality.creatures)
-          path.x = 0
-          path.y = 0
-          path.jump = 0
-          path.face = 1
-          path.turning = 0
+          const path = anchor(roam(p.species, p.level, 6, 0, 1, ms * 0.001, i, !quality.creatures))
+          path.lift = air
+          path.wing = beat
+          path.jump = air * path.sz * (0.17 - 0.042 * Math.cos(beat * 2 * Math.PI) + 0.1 * moving)
+          path.flight = air > 0
           path.sleep = p.hp ? 0 : shock
           path.sniff = moving
           path.play = f.result && p.hp ? 1 : moving

@@ -2,7 +2,7 @@ import { spell } from './spells'
 import { landmarks } from './anatomy'
 import { portrait } from './bamboo'
 import { drawSkeleton } from './gait'
-import { roam, isDragon, winged, flightKey, poseKey } from './motion'
+import { anchor, roam, isDragon, winged, flightKey, poseKey } from './motion'
 import { rig } from './rig'
 import { stage, sprite, colors, elements } from './lore'
 import type { Pos } from './island'
@@ -286,11 +286,9 @@ export class CareWorld {
             y -
             (flying
               ? lift * h * (0.062 + 0.008 * Math.sin(cycle * 6.283))
-              : walking
-                ? 0.008 * h * Math.abs(Math.sin(step * 6 * Math.PI))
-                : touch
-                  ? Math.abs(Math.sin(dt * 6)) * Math.max(0, 1 - dt) * h * 0.09
-                  : 0)
+              : touch && !prefs.still && quality.creatures
+                ? Math.abs(Math.sin(dt * 6)) * Math.max(0, 1 - dt) * h * 0.09
+                : 0)
         this.mouth = {
           x: cx + W * (id === 0 ? 0.27 : 0.37),
           y: cy - H * (id === 1 ? [0.45, 0.64, 0.73][j] : id === 0 ? [0.44, 0.6, 0.65][j] : 0.53),
@@ -325,18 +323,16 @@ export class CareWorld {
         if (id === 0 && !mesh && !prefs.still && quality.creatures) {
           portrait(g, art, id, j, W, H, t, blink || index === 2, nod)
         } else if (mesh) g.drawImage(mesh, -W / 0.86 / 2, -H * (1 + 0.07 / 0.86), W / 0.86, H / 0.86)
-        else if (prefs.still || !quality.creatures || !quality.models) g.drawImage(art, -W / 2, -H, W, H)
+        else if (prefs.still || !quality.creatures) g.drawImage(art, -W / 2, -H, W, H)
         else {
-          const gait = roam(id, lv, 6, 0, 1, walking ? step * 3 : t, id)
+          const gait = roam(id, lv, 6, 0, 1, walking ? step * 3 : t, walking ? 0 : id)
+          if (!walking) anchor(gait)
+          gait.blink = blink || index === 2
           gait.jump = gait.sleep = gait.turning = gait.social = 0
           gait.play = touch || skill ? 1 : 0
           gait.sniff = bite
           gait.lift = lift
           gait.wing = cycle
-          if (!walking) {
-            gait.walk = 0
-            gait.paws.forEach((p) => (p.x = p.slope = p.lift = 0))
-          }
           g.scale(W / 100, (H * ratio) / 100)
           drawSkeleton(
             g,

@@ -41,13 +41,7 @@ export function resident(g: CanvasRenderingContext2D, a: Pet, origin: Pos, r: Wa
   g.translate(x, y)
   g.scale(r.face * (1 - r.turning * 0.18), 1)
   countObject()
-  if (
-    still ||
-    !quality.creatures ||
-    base !== pose ||
-    (id !== 0 && (quality.models === 0 || quality.creatures === 1))
-  )
-    g.drawImage(base, -w / 2, -h, w, h)
+  if (still || !quality.creatures || base !== pose) g.drawImage(base, -w / 2, -h, w, h)
   else {
     g.save()
     g.scale(w / 100, w / 100)

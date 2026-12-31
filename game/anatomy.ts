@@ -1,151 +1,208 @@
 import { bambooLegs } from './bamboo.ts'
 import { stage } from './lore.ts'
 export type Limb = [number, number, number, number, number, number, number, number?]
-export type Part = [number, number, ...number[]]
-export type Skeleton = { legs: Limb[]; head: Part; tail?: Part; wing?: Part }
-// Normalised landmark atlas. Each row contains three (eye X, eye Y) pairs,
-// followed by paw centres for the three forms. Empty tracks are limbless.
+export type Joint = [number, number]
+export type Skeleton = {
+  legs: Limb[]
+  head: [number, number, number, number, number, number, number, number]
+  tail?: Joint
+  wing?: Joint
+}
+// Coordinates as percentages of the uncropped species texture. Each form
+// has its own eye centre and its own visible contacts, ordered back to front.
+// A three-quarter pose can hide the far rear leg behind the haunch.
 export const landmarks = [
+  [[71, 35, 79, 24, 70, 15], [], [], []], // Bamboo
   [
-    [71, 35, 79, 24, 70, 15],
-    [],
-    [],
-    [], // Bamboo uses hand-authored sockets on the standing art.
-  ],
+    [64, 31, 82, 28, 85, 24],
+    [20, 49, 73],
+    [23, 47, 66, 88],
+    [20, 46, 58, 91],
+  ], // Pyro
   [
-    [63, 31, 82, 27, 85, 24],
-    [19, 49, 71],
-    [20, 49, 76, 90],
-    [22, 47, 68, 85],
-  ],
-  [[71, 42, 84, 34, 85, 33], [], [], []],
+    [70, 40, 84, 31, 86, 30],
+    [30, 60, 77],
+    [26, 61, 81],
+    [33, 63, 87],
+  ], // Aquaris
   [
-    [71, 32, 78, 35, 75, 42],
-    [26, 43, 72, 87],
-    [14, 38, 65, 82],
-    [15, 40, 65, 82],
-  ],
+    [54, 38, 78, 34, 76, 42],
+    [15, 38, 55, 77],
+    [14, 42, 53, 72],
+    [14, 31, 52, 76],
+  ], // Rockhorn
   [
-    [75, 42, 85, 30, 87, 31],
-    [26, 57, 78],
-    [18, 48, 76, 91],
-    [17, 43, 71, 89],
-  ],
+    [75, 32, 85, 23, 87, 31],
+    [28, 51, 64, 77],
+    [19, 51, 77],
+    [26, 47, 70, 89],
+  ], // Voltix
   [
-    [74, 47, 86, 32, 88, 25],
+    [75, 48, 86, 32, 88, 25],
     [43, 64, 80],
-    [24, 53, 77, 89],
-    [48, 64, 84],
-  ],
-  [[69, 33, 78, 25, 78, 25], [], [], []],
+    [23, 54, 80, 89],
+    [48, 69, 78, 90],
+  ], // Frostpaw
   [
-    [75, 43, 81, 43, 77, 41],
+    [64, 34, 81, 23, 78, 25],
+    [54, 75],
+    [65, 88],
+    [65, 83],
+  ], // Solaris
+  [
+    [73, 43, 87, 44, 77, 41],
     [39, 65, 85],
-    [37, 68, 86],
-    [27, 46, 74, 87],
-  ],
+    [24, 47, 63, 89],
+    [25, 43, 55, 89],
+  ], // Nyx
   [
-    [73, 36, 83, 34, 85, 32],
-    [25, 53, 75],
-    [18, 46, 72, 89],
-    [18, 46, 72, 89],
-  ],
+    [72, 39, 85, 44, 87, 43],
+    [31, 61, 81],
+    [25, 50, 61, 85],
+    [23, 49, 65, 82],
+  ], // Bronzélio
   [
-    [75, 40, 84, 26, 86, 19],
-    [36, 67, 83],
-    [35, 69, 86],
-    [40, 68, 84],
-  ],
+    [72, 36, 83, 24, 85, 24],
+    [42, 66, 83],
+    [40, 56, 68, 90],
+    [38, 60, 76, 92],
+  ], // Cosmora
   [
-    [68, 31, 82, 23, 83, 23],
+    [70, 35, 85, 23, 83, 23],
     [42, 66, 82],
-    [22, 51, 78, 91],
-    [22, 55, 73, 87],
-  ],
+    [31, 54, 78, 90],
+    [38, 57, 75, 90],
+  ], // Aérion
   [
-    [72, 43, 80, 36, 85, 24],
-    [22, 60, 77],
-    [17, 47, 70, 90],
-    [21, 51, 70, 88],
-  ],
+    [72, 46, 82, 35, 89, 24],
+    [24, 50, 63, 79],
+    [16, 46, 71, 89],
+    [20, 47, 64, 86],
+  ], // Braseiro
   [
-    [65, 46, 62, 37, 60, 41],
-    [22, 44, 62],
-    [20, 42, 63],
-    [18, 42, 63],
-  ],
-  [[64, 45, 71, 30, 73, 32], [], [], []],
+    [57, 41, 63, 32, 60, 41],
+    [17, 38, 56, 68],
+    [16, 35, 49, 66],
+    [18, 38, 59],
+  ], // Magmoth
+  [[64, 34, 71, 26, 73, 30], [], [], []], // Abysscale
   [
-    [72, 44, 85, 33, 89, 35],
-    [20, 50, 76],
-    [13, 41, 70, 88],
-    [14, 42, 70, 91],
-  ],
+    [75, 44, 85, 29, 89, 35],
+    [12, 34, 44, 75],
+    [14, 43, 54, 82],
+    [15, 41, 51, 86],
+  ], // Thornback
   [
-    [74, 41, 83, 29, 87, 21],
-    [21, 59, 78],
-    [22, 48, 74, 89],
-    [15, 49, 69, 87],
-  ],
-  [[70, 49, 82, 29, 83, 32], [], [], []],
+    [74, 32, 83, 29, 87, 21],
+    [19, 46, 60, 78],
+    [22, 44, 66, 85],
+    [19, 45, 65, 88],
+  ], // Stormfang
   [
-    [75, 38, 80, 26, 84, 25],
-    [17, 43, 72, 90],
-    [19, 37, 73, 87],
-    [28, 43, 76, 91],
-  ],
-  [[64, 59, 72, 48, 68, 52], [], [], []],
-  [[65, 38, 77, 22, 79, 23], [], [], []],
+    [72, 53, 86, 35, 86, 33],
+    [49, 68, 84],
+    [39, 58, 78, 91],
+    [60, 72, 83, 95],
+  ], // Moonveil
   [
-    [65, 33, 82, 29, 84, 23],
-    [20, 45, 69, 86],
-    [21, 47, 76, 87],
-    [25, 43, 76, 87],
-  ],
-  [[54, 46, 61, 37, 60, 35], [], [], []],
+    [70, 37, 81, 25, 84, 23],
+    [14, 39, 51, 70],
+    [8, 48, 72, 86],
+    [30, 53, 76, 88],
+  ], // Crystalis
+  [[64, 55, 72, 48, 68, 52], [], [], []], // Ironclaw
+  [[60, 21, 77, 22, 79, 23], [], [], []], // Sandwyrm
   [
-    [70, 40, 81, 34, 79, 32],
-    [23, 46, 65, 82],
-    [21, 48, 71, 85],
-    [19, 45, 69, 85],
-  ],
+    [68, 33, 80, 29, 84, 23],
+    [14, 41, 62, 77],
+    [17, 51, 75, 87],
+    [17, 41, 63, 85],
+  ], // Soulhorn
+  [[52, 46, 56, 38, 60, 35], [], [], []], // Nebulon
+  [
+    [70, 35, 81, 34, 79, 32],
+    [23, 46, 59, 75],
+    [23, 42, 64, 81],
+    [24, 47, 69, 85],
+  ], // Venomcrest
   [
     [70, 40, 82, 32, 86, 23],
     [40, 65, 83],
-    [20, 45, 69, 89],
-    [20, 51, 70, 89],
-  ],
+    [31, 57, 74, 91],
+    [39, 54, 73, 90],
+  ], // Chronovar
 ]
+
+// Root of each wing fan, from cub to adult. The two dragons carry
+// their wings high, the phoenix and moth open from the shoulders.
+const fans: Record<number, Joint[]> = {
+  6: [
+    [57, 65],
+    [66, 51],
+    [63, 47],
+  ],
+  7: [
+    [45, 62],
+    [47, 53],
+    [52, 49],
+  ],
+  9: [
+    [47, 63],
+    [54, 46],
+    [58, 45],
+  ],
+  10: [
+    [48, 61],
+    [55, 48],
+    [53, 47],
+  ],
+  16: [
+    [55, 63],
+    [58, 48],
+    [60, 49],
+  ],
+  23: [
+    [49, 61],
+    [54, 44],
+    [53, 44],
+  ],
+}
+const tails: Record<number, Joint> = {
+  1: [34, 68],
+  2: [40, 53],
+  4: [32, 59],
+  5: [49, 56],
+  8: [27, 59],
+  11: [28, 64],
+  13: [42, 75],
+  15: [34, 61],
+  18: [29, 55],
+  19: [41, 79],
+  20: [34, 58],
+  22: [33, 64],
+}
 export function skeleton(id: number, l: number): Skeleton {
-  const j = stage(l),
+  const age = stage(l),
     row = landmarks[id],
-    eye = row[0][j * 2],
-    h = row[0][j * 2 + 1],
-    feet = row[1 + j]
-  const x = eye - (j ? 17 : 25),
-    y = h + (j ? 16 : 22)
+    eye = row[0][age * 2],
+    height = row[0][age * 2 + 1]
+  const feet = row[age + 1]
   const legs =
     id === 0
-      ? bambooLegs(j)
-      : feet.map((f, k): Limb => {
-          const d = Math.min(13, (f - (feet[k - 1] ?? -15)) / 2, ((feet[k + 1] ?? 115) - f) / 2)
-          return [
-            [0, 1, 2, 3].slice(0, feet.length === 4 ? 4 : 0)[k] ?? (feet.length === 2 ? k * 2 : [0, 2, 3][k]),
-            f,
-            76,
-            f,
-            100,
-            Math.max(0, f - d),
-            Math.min(100, f + d),
-            d * 2,
-          ]
+      ? bambooLegs(age)
+      : feet.map((x, k): Limb => {
+          const index = feet.length === 2 ? k + 2 : feet.length === 3 && k > 0 ? k + 1 : k
+          const span = Math.min(14, (x - (feet[k - 1] ?? -24)) / 2, ((feet[k + 1] ?? 124) - x) / 2)
+          const shoulder = id === 17 || id === 20 ? 61 : id === 14 || id === 8 ? 75 : id === 2 ? 64 : 68
+          return [index, x, shoulder, x, 100, Math.max(x - span, 0), Math.min(x + span, 100), span * 2]
         })
-  const rig: Skeleton = { legs, head: [x, y, x - 9, 0, x - 7, y - 18, x + 2, y, 100, y + 4, 100, 0] }
-  if ([6, 7, 9, 10, 16, 23].includes(id))
-    rig.wing = [x - 6, y + 6, 0, 0, x - 5, 0, x - 12, y - 10, x - 4, y + 6, 0, y + 13]
-  else if ([1, 2, 4, 5, 11, 13, 15, 18, 19, 21, 22].includes(id)) {
-    const z = id === 18 ? 36 : id === 5 ? 46 : 29
-    rig.tail = [z, 65, 0, id === 18 ? 0 : 20, z + 6, id === 18 ? 0 : 36, z, 69, 0, feet.length ? 74 : 96]
+  const neck = eye - (age ? 15 : 19),
+    base = height + (age ? 14 : 19)
+  // Neck pivot, eye, rear and lower extents of the head blend.
+  return {
+    legs,
+    head: [neck, base, eye, height, Math.max(0, neck - 14), height, eye, Math.min(85, base + 17)],
+    tail: tails[id],
+    wing: fans[id]?.[age],
   }
-  return rig
 }

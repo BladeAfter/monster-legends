@@ -136,7 +136,7 @@ export function roam(
   const wing = wrap(local * (id === 2 ? 1.38 : id === 9 ? 1.64 : 1.78))
   const jump = sz * lift * ((id === 9 ? 0.69 : 0.55) - 0.035 * Math.cos(tau * wing))
   const walk = still ? 0 : range(p, 0, 1, 0.115) * (1 - lift) * (1 - social)
-  const stride = stepLength[id] * (age === 0 ? 0.84 : 1)
+  const stride = stepLength[id] * (age === 0 ? 0.84 : 1) * (id === 0 ? 1 : 0.8)
   const distance = Math.hypot(dx, dy)
   const phase = (distance * u) / (stride * sz)
   const beat = wrap(phase)
@@ -175,4 +175,17 @@ export function roam(
     sniff,
     turning,
   }
+}
+
+// A display stand or arena slot has no ground travel. Keep the living pose
+// and gestures, but don't cycle through a habitat route on the spot.
+export function anchor(r: ReturnType<typeof roam>) {
+  r.x = r.y = r.jump = r.walk = r.turning = r.sleep = r.lift = 0
+  r.face = 1
+  r.active = r.flight = false
+  r.paws.forEach((p) => {
+    p.x = p.lift = p.slope = p.tilt = 0
+    p.planted = true
+  })
+  return r
 }
