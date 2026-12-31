@@ -4,6 +4,8 @@ export const isDragon = (id: number) => id === 9 || id === 23
 // eased separately so a wing beat never pushes the feet through the floor.
 export const flightKey = (id: number, l: number, _phase: number) => sprite(id, l)
 export const poseKey = flightKey
+export const residentArt = (id: number, level: number) =>
+  id === 0 ? 'pose0-' + stage(level) * 3 : sprite(id, level)
 const ease = (x: number) => x * x * (3 - 2 * x)
 export function travel(id: number, l: number, t: number) {
   const phase = (t + 12) % 12
@@ -38,7 +40,7 @@ const pace = [
   1.12, 0.85, 1.04, 0.88, 1.03, 0.96,
 ]
 const stepLength = [
-  0.32, 0.36, 0.33, 0.3, 0.36, 0.32, 0.39, 0.4, 0.26, 0.26, 0.36, 0.3, 0.27, 0.32, 0.26, 0.41, 0.33, 0.39,
+  0.249, 0.36, 0.33, 0.3, 0.36, 0.32, 0.39, 0.4, 0.26, 0.26, 0.36, 0.3, 0.27, 0.32, 0.26, 0.41, 0.33, 0.39,
   0.29, 0.35, 0.3, 0.34, 0.32, 0.4,
 ]
 const pickup = [
@@ -134,20 +136,23 @@ export function roam(
   const wing = wrap(local * (id === 2 ? 1.38 : id === 9 ? 1.64 : 1.78))
   const jump = sz * lift * ((id === 9 ? 0.69 : 0.55) - 0.035 * Math.cos(tau * wing))
   const walk = still ? 0 : range(p, 0, 1, 0.115) * (1 - lift) * (1 - social)
-  const stride = stepLength[id] * (age === 0 ? 0.84 : 1)
+  const stride = stepLength[id] * (age === 0 ? 0.84 : 1) * (id === 0 ? 1 : 0.8)
   const distance = Math.hypot(dx, dy)
   const phase = (distance * u) / (stride * sz)
   const beat = wrap(phase)
   const blink = !still && (sleep > 0.5 || wrap(local / 3.43 + seed) < 0.046)
   // The rear limbs trail the opposite front limbs. Short-legged hatchlings
   // pick their feet up sooner, and the tortoise takes a slower four-beat walk.
-  const lag = id === 8 ? 0.25 : id === 4 || id === 7 ? 0.47 : 0.36
-  const slope = (dy + 4 * (1 - 2 * u) * bend) / distance
+  const lag = id === 0 || id === 8 ? 0.25 : id === 4 || id === 7 ? 0.47 : 0.36
+  // Sample the actual curved track at the planted toe. A linear tangent
+  // makes paws slide vertically on the bends, especially on short routes.
   const paws = [lag, lag + 0.5, 0, 0.5].map((shift) => {
     const paw = pawCycle(phase + shift, stride, pickup[id], walk)
-    return { ...paw, slope: slope * paw.x, x: (paw.x * Math.abs(dx)) / distance }
+    const du = (paw.x * sz) / distance
+    const slope = (dy * du + 4 * bend * du * (1 - 2 * u - du)) / sz
+    return { ...paw, slope, x: (paw.x * Math.abs(dx)) / distance }
   })
-  const pose = sprite(id, level)
+  const pose = residentArt(id, level)
   return {
     x,
     y,
@@ -170,4 +175,17 @@ export function roam(
     sniff,
     turning,
   }
+}
+
+// A display stand or arena slot has no ground travel. Keep the living pose
+// and gestures, but don't cycle through a habitat route on the spot.
+export function anchor(r: ReturnType<typeof roam>) {
+  r.x = r.y = r.jump = r.walk = r.turning = r.sleep = r.lift = 0
+  r.face = 1
+  r.active = r.flight = false
+  r.paws.forEach((p) => {
+    p.x = p.lift = p.slope = p.tilt = 0
+    p.planted = true
+  })
+  return r
 }

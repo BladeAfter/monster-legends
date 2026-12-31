@@ -13,9 +13,9 @@ export function rig(px: number) {
  vec2 rotate(vec2 p,vec2 o,float a){float c=cos(a),s=sin(a);return o+mat2(c,s,-s,c)*(p-o);}
  void main(){
  v=uv;vec2 p=uv;
- float tail=(1.-smoothstep(.04,.36,p.x))*smoothstep(.25,.65,p.y);
- float wing=face.w*(1.-smoothstep(.09,.54,p.y))*(1.-smoothstep(.28,.69,p.x));
- float head=smoothstep(.34,.68,p.x)*(1.-smoothstep(.38,.73,p.y));
+ float tail=face.w<0.?0.:(1.-smoothstep(.04,.36,p.x))*smoothstep(.25,.65,p.y);
+ float wing=max(0.,face.w)*(1.-smoothstep(.09,.54,p.y))*(1.-smoothstep(.28,.69,p.x));
+ float head=(face.w<0.?1.:smoothstep(.34,.68,p.x))*(1.-smoothstep(.38,.73,p.y));
  float torso=1.-smoothstep(.5,.96,p.y);
  p=mix(p,rotate(p,vec2(.33,.64),motion.z),tail);
  p=mix(p,rotate(p,vec2(.42,.45),motion.w),wing);
@@ -61,6 +61,7 @@ export function rig(px: number) {
       look: number,
       wings: boolean,
       c: number[],
+      panda = false,
     ) {
       if (g.isContextLost()) return
       if (!cache.has(img)) {
@@ -81,7 +82,7 @@ export function rig(px: number) {
         0.115 * Math.cos(t * 3),
         0.1 * Math.sin(t * 3.6) + nod * 0.6,
       )
-      g.uniform4f(face, eye[0], eye[1], look, +wings)
+      g.uniform4f(face, eye[0], eye[1], look, panda ? -1 : +wings)
       g.uniform3fv(tint, c)
       g.clear(g.COLOR_BUFFER_BIT)
       g.drawArrays(g.TRIANGLES, 0, mesh.length / 2)

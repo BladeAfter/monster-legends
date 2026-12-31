@@ -732,7 +732,7 @@ export class Scene {
             const fixed = m.still || !quality.creatures
             const far = ww * z < 180 - quality.distance * 27
             let last = routes.get(a.id)
-            if (!last || (!fixed && time - last.time >= (far ? 140 : quality.creatures === 1 ? 95 : 0))) {
+            if (!last || (!fixed && time - last.time >= (far || quality.creatures === 1 ? 60 : 0))) {
               last = {
                 time,
                 path: roam(
@@ -752,7 +752,7 @@ export class Scene {
             const path = last.path
             if (!visible({ x: p.x + path.x, y: p.y + path.y }, path.sz * 1.6)) return
             place(p.y + path.y, () => {
-              const pos = resident(g, a, p, path, fixed || far)
+              const pos = resident(g, a, p, path, fixed)
               if (pos) pets.push({ pos: this.screen(pos), r: Math.max(14, path.sz * 0.47 * z), id: a.id })
             })
           })

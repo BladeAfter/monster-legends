@@ -88,7 +88,9 @@ export async function purge(hd = false) {
 export function bundle(audio: boolean) {
   const keys = audio
     ? ['dawn.mp3']
-    : Object.keys(media).filter((k) => /^(isle|sky|land\d+|spire\d+|m[01]-[0-3]|b\d+|astrolabe)$/.test(k))
+    : Object.keys(media).filter((k) =>
+        /^(isle|sky|land\d+|spire\d+|m[01]-[0-3]|pose0-[036]|b\d+|astrolabe)$/.test(k),
+      )
   const entries = keys.map((k) => variant(k, 4)).filter((p) => !local.has(p))
   return {
     entries,
