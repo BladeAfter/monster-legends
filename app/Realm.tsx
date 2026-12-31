@@ -10,9 +10,10 @@ import { journal, chapters, chapterAt, tip, instruction, ends } from '../game/ac
 import { type Send, art } from './Care'
 import { achievements, statistics, discoveries } from '../game/journey'
 import { names, sprite, stage } from '../game/lore'
-import { img, ready, sound } from '../game/care'
+import { portrait } from '../game/bamboo'
+import { img, ready, sound, shadow } from '../game/care'
 import { resident } from '../game/pasture'
-import { roam } from '../game/motion'
+import { roam, residentArt } from '../game/motion'
 import { Amount } from './BuildingDock'
 export type Identity = { name: string; photo?: string }
 export type RealmProps = {
@@ -91,13 +92,11 @@ export function Actor({
     const fixed = still || !quality.creatures
     const cv = ref.current!,
       g = cv.getContext('2d')!,
-      a = img(sprite(i, l))
-    let frame = 0,
-      last = -50
+      a = img(move ? residentArt(i, l) : sprite(i, l))
+    let frame = 0
     const render = (ms: number) => {
       frame = later(render)
       if (document.hidden || !ready(a)) return
-      last = ms
       const t = ms / 1000
       const r = roam(i, l, 6, 0, 1, t, 1, fixed, quality.play)
       r.x = 0
@@ -106,21 +105,26 @@ export function Actor({
       r.turning = 0
       r.jump = 0
       r.sleep = 0
-      if (!move) {
-        r.walk = 0
-        r.lift = 0
-        r.paws.forEach((v) => {
-          v.x = v.lift = v.slope = 0
-        })
-      }
       const w = Math.min(428, (355 * a.naturalWidth) / a.naturalHeight)
       g.setTransform(1, 0, 0, 1, 0, 0)
       g.clearRect(0, 0, cv.width, cv.height)
       g.scale(cv.width / 520, cv.height / 420)
       g.imageSmoothingEnabled = quality.aa
       g.translate(260, 380)
-      g.scale(w / r.sz, w / r.sz)
-      resident(g, { id: '', species: i, level: l, xp: 0 }, { x: 0, y: 0 }, r, fixed)
+      if (move || i !== 0) {
+        if (!move) {
+          r.walk = r.lift = 0
+          r.paws.forEach((p) => {
+            p.x = p.lift = p.slope = p.tilt = 0
+          })
+        }
+        g.scale(w / r.sz, w / r.sz)
+        resident(g, { id: '', species: i, level: l, xp: 0 }, { x: 0, y: 0 }, r, fixed)
+      } else {
+        // Collection art has a different silhouette from a walking pose.
+        shadow(g, 0, 0, w * 0.5)
+        portrait(g, a, i, stage(l), w, (w * a.naturalHeight) / a.naturalWidth, r.local, r.blink)
+      }
       if (fixed) cancel(frame)
     }
     frame = later(render)

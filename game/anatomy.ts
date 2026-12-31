@@ -1,3 +1,4 @@
+import { bambooLegs } from './bamboo.ts'
 import { stage } from './lore.ts'
 export type Limb = [number, number, number, number, number, number, number, number?]
 export type Part = [number, number, ...number[]]
@@ -7,9 +8,9 @@ export type Skeleton = { legs: Limb[]; head: Part; tail?: Part; wing?: Part }
 export const landmarks = [
   [
     [71, 35, 79, 24, 70, 15],
-    [30, 69],
-    [15, 50, 78],
-    [25, 54, 77],
+    [],
+    [],
+    [], // Bamboo uses hand-authored sockets on the standing art.
   ],
   [
     [63, 31, 82, 27, 85, 24],
@@ -123,19 +124,22 @@ export function skeleton(id: number, l: number): Skeleton {
     feet = row[1 + j]
   const x = eye - (j ? 17 : 25),
     y = h + (j ? 16 : 22)
-  const legs = feet.map((f, k): Limb => {
-    const d = Math.min(13, (f - (feet[k - 1] ?? -15)) / 2, ((feet[k + 1] ?? 115) - f) / 2)
-    return [
-      [0, 1, 2, 3].slice(0, feet.length === 4 ? 4 : 0)[k] ?? (feet.length === 2 ? k * 2 : [0, 2, 3][k]),
-      f,
-      76,
-      f,
-      100,
-      Math.max(0, f - d),
-      Math.min(100, f + d),
-      d * 2,
-    ]
-  })
+  const legs =
+    id === 0
+      ? bambooLegs(j)
+      : feet.map((f, k): Limb => {
+          const d = Math.min(13, (f - (feet[k - 1] ?? -15)) / 2, ((feet[k + 1] ?? 115) - f) / 2)
+          return [
+            [0, 1, 2, 3].slice(0, feet.length === 4 ? 4 : 0)[k] ?? (feet.length === 2 ? k * 2 : [0, 2, 3][k]),
+            f,
+            76,
+            f,
+            100,
+            Math.max(0, f - d),
+            Math.min(100, f + d),
+            d * 2,
+          ]
+        })
   const rig: Skeleton = { legs, head: [x, y, x - 9, 0, x - 7, y - 18, x + 2, y, 100, y + 4, 100, 0] }
   if ([6, 7, 9, 10, 16, 23].includes(id))
     rig.wing = [x - 6, y + 6, 0, 0, x - 5, 0, x - 12, y - 10, x - 4, y + 6, 0, y + 13]

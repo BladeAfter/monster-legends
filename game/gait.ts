@@ -182,7 +182,7 @@ function assemble(art: HTMLImageElement, id: number, level: number) {
     if (j >= 0) legs.splice(j, 1)
   }
   const hind = copyHind ? legs.find((s) => s.index === 0) : undefined
-  const farOffset = id === 0 && stage(level) === 2 ? 31 : id === 5 && stage(level) !== 0 ? 21 : 13
+  const farOffset = id === 5 && stage(level) !== 0 ? 21 : 13
   // Remove all the original feet (including transparent fringes between toes)
   // and follow the belly between the front and rear shoulder sockets.
   const belly = 82

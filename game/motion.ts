@@ -4,6 +4,8 @@ export const isDragon = (id: number) => id === 9 || id === 23
 // eased separately so a wing beat never pushes the feet through the floor.
 export const flightKey = (id: number, l: number, _phase: number) => sprite(id, l)
 export const poseKey = flightKey
+export const residentArt = (id: number, level: number) =>
+  id === 0 ? 'pose0-' + stage(level) * 3 : sprite(id, level)
 const ease = (x: number) => x * x * (3 - 2 * x)
 export function travel(id: number, l: number, t: number) {
   const phase = (t + 12) % 12
@@ -38,7 +40,7 @@ const pace = [
   1.12, 0.85, 1.04, 0.88, 1.03, 0.96,
 ]
 const stepLength = [
-  0.32, 0.36, 0.33, 0.3, 0.36, 0.32, 0.39, 0.4, 0.26, 0.26, 0.36, 0.3, 0.27, 0.32, 0.26, 0.41, 0.33, 0.39,
+  0.249, 0.36, 0.33, 0.3, 0.36, 0.32, 0.39, 0.4, 0.26, 0.26, 0.36, 0.3, 0.27, 0.32, 0.26, 0.41, 0.33, 0.39,
   0.29, 0.35, 0.3, 0.34, 0.32, 0.4,
 ]
 const pickup = [
@@ -141,13 +143,16 @@ export function roam(
   const blink = !still && (sleep > 0.5 || wrap(local / 3.43 + seed) < 0.046)
   // The rear limbs trail the opposite front limbs. Short-legged hatchlings
   // pick their feet up sooner, and the tortoise takes a slower four-beat walk.
-  const lag = id === 8 ? 0.25 : id === 4 || id === 7 ? 0.47 : 0.36
-  const slope = (dy + 4 * (1 - 2 * u) * bend) / distance
+  const lag = id === 0 || id === 8 ? 0.25 : id === 4 || id === 7 ? 0.47 : 0.36
+  // Sample the actual curved track at the planted toe. A linear tangent
+  // makes paws slide vertically on the bends, especially on short routes.
   const paws = [lag, lag + 0.5, 0, 0.5].map((shift) => {
     const paw = pawCycle(phase + shift, stride, pickup[id], walk)
-    return { ...paw, slope: slope * paw.x, x: (paw.x * Math.abs(dx)) / distance }
+    const du = (paw.x * sz) / distance
+    const slope = (dy * du + 4 * bend * du * (1 - 2 * u - du)) / sz
+    return { ...paw, slope, x: (paw.x * Math.abs(dx)) / distance }
   })
-  const pose = sprite(id, level)
+  const pose = residentArt(id, level)
   return {
     x,
     y,

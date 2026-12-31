@@ -3,6 +3,7 @@ import { particles, countObject } from './clock'
 import { glow, img, shadow, ready } from './care'
 import { roam } from './motion'
 import { drawSkeleton } from './gait'
+import { drawBamboo } from './bamboo'
 import { colors, elements, sprite, stage } from './lore'
 import type { Pet, Pos } from './island'
 
@@ -25,7 +26,9 @@ export function resident(g: CanvasRenderingContext2D, a: Pet, origin: Pos, r: Wa
     ground = origin.y + r.y,
     y = ground - r.jump
   const w = r.sz,
-    base = img(sprite(id, a.level))
+    pose = img(r.pose)
+  // Never try to fit the standing rig to a portrait during a slow download.
+  const base = ready(pose) ? pose : img(sprite(id, a.level))
   if (!ready(base)) return
 
   const h = (w * base.naturalHeight) / base.naturalWidth
@@ -38,12 +41,18 @@ export function resident(g: CanvasRenderingContext2D, a: Pet, origin: Pos, r: Wa
   g.translate(x, y)
   g.scale(r.face * (1 - r.turning * 0.18), 1)
   countObject()
-  if (still || !quality.creatures || quality.models === 0 || quality.creatures === 1)
+  if (
+    still ||
+    !quality.creatures ||
+    base !== pose ||
+    (id !== 0 && (quality.models === 0 || quality.creatures === 1))
+  )
     g.drawImage(base, -w / 2, -h, w, h)
   else {
     g.save()
     g.scale(w / 100, w / 100)
-    drawSkeleton(g, base, id, a.level, r, (p, hh) => closeEyes(p, id, age, hh), still)
+    if (id === 0) drawBamboo(g, base, age, r, !!quality.shadows)
+    else drawSkeleton(g, base, id, a.level, r, (p, hh) => closeEyes(p, id, age, hh), still)
     g.restore()
   }
   if (!still && quality.play && quality.elements && quality.particles && (r.flight || r.play || r.social)) {

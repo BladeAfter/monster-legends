@@ -1,5 +1,6 @@
 import { spell } from './spells'
 import { landmarks } from './anatomy'
+import { portrait } from './bamboo'
 import { drawSkeleton } from './gait'
 import { roam, isDragon, winged, flightKey, poseKey } from './motion'
 import { rig } from './rig'
@@ -263,7 +264,8 @@ export class CareWorld {
       const flyTime = touch ? dt / 1.25 : skill ? dt / 1.5 : period / 2.25
       const lift = flying ? Math.sin(Math.PI * flyTime) : 0
       const cycle = flyTime * 3.25
-      const walking = period > 7.1 && period < 9.45 && !feed && !ev && !this.drag && !touch && !skill
+      const walking =
+        id !== 0 && period > 7.1 && period < 9.45 && !feed && !ev && !this.drag && !touch && !skill
       const step = (period - 7.1) / 2.35
       const pic = flying
         ? img(flightKey(id, lv, cycle))
@@ -314,12 +316,15 @@ export class CareWorld {
             0.039 * look,
           eye = [landmarks[id][0][2 * j] / 100, landmarks[id][0][2 * j + 1] / 100]
         const art = pic.complete && pic.naturalWidth ? pic : base
-        const mesh = walking || flying ? null : model?.draw(art, t, nod, eye, look, winged(id), tint)
+        const mesh =
+          walking || flying ? null : model?.draw(art, t, nod, eye, look, winged(id), tint, id === 0)
         g.save()
         g.globalAlpha = clamp(t * 4)
         g.translate(cx, cy)
         if (flying) g.rotate(0.032 * Math.sin(cycle * 6.283) * lift)
-        if (mesh) g.drawImage(mesh, -W / 0.86 / 2, -H * (1 + 0.07 / 0.86), W / 0.86, H / 0.86)
+        if (id === 0 && !mesh && !prefs.still && quality.creatures) {
+          portrait(g, art, id, j, W, H, t, blink || index === 2, nod)
+        } else if (mesh) g.drawImage(mesh, -W / 0.86 / 2, -H * (1 + 0.07 / 0.86), W / 0.86, H / 0.86)
         else if (prefs.still || !quality.creatures || !quality.models) g.drawImage(art, -W / 2, -H, W, H)
         else {
           const gait = roam(id, lv, 6, 0, 1, walking ? step * 3 : t, id)
