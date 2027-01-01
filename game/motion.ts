@@ -98,7 +98,10 @@ export function roam(
     sz = companionWidth(n, level),
     len = n * 40
   const lane = i - (count - 1) / 2
-  const tempo = pace[id] * (age === 0 ? 1.07 : 1)
+  // Keep at least six samples per full paw cycle at 15 FPS on the longest
+  // crossing. Slow the cub's travel as well as the feet so contact stays fixed.
+  const soloBamboo = id === 0 && count === 1
+  const tempo = pace[id] * (age === 0 ? (soloBamboo ? 0.86 : 1.07) : 1)
   const local = still ? 0 : t * tempo + wrap(seed * 0.371 + id * 0.292 + i * 0.371) * 24
   const time = local % 24
   // Four separate legs with a pause to look, forage, stretch or rest.
@@ -110,12 +113,14 @@ export function roam(
   const flip = wrap(seed * 0.71 + i * 0.63) > 0.5 ? -1 : 1
   const sign = (leg % 2 === 0 ? 1 : -1) * flip
   const anchors = [-1, 0.94, -0.58, 0.67, -1]
-  const z = [0.02, 0.045, 0.104, -0.019, 0.02]
-  const span = count === 1 ? 0.24 : count === 2 ? 0.108 : 0.063
+  // Pass in front of the log and leave space for the lantern at the turn.
+  const z = soloBamboo ? [0.066, 0.056, 0.103, 0.034, 0.066] : [0.02, 0.045, 0.104, -0.019, 0.02]
+  const span = soloBamboo ? 0.218 : count === 1 ? 0.24 : count === 2 ? 0.108 : 0.063
   const offset = lane * (count === 2 ? 0.324 : 0.222)
   const dx = (anchors[leg + 1] - anchors[leg]) * span * len
   const dy = (z[leg + 1] - z[leg]) * len * (count === 1 ? 1 : 0.58)
-  const bend = [0.044, -0.046, -0.027, 0.048][leg] * len * (count === 1 ? 1 : 0.55)
+  const curves = soloBamboo ? [0.022, -0.016, 0.021, 0.026] : [0.044, -0.046, -0.027, 0.048]
+  const bend = curves[leg] * len * (count === 1 ? 1 : 0.55)
   const arc = 4 * u * (1 - u) * bend
   const social = !extras || still || count === 1 ? 0 : range((t + seed) % 18, 13, 17.5, 1.35)
   const path = anchors[leg] * span * len + dx * u
@@ -136,7 +141,7 @@ export function roam(
   const wing = wrap(local * (id === 2 ? 1.38 : id === 9 ? 1.64 : 1.78))
   const jump = sz * lift * ((id === 9 ? 0.69 : 0.55) - 0.035 * Math.cos(tau * wing))
   const walk = still ? 0 : range(p, 0, 1, 0.115) * (1 - lift) * (1 - social)
-  const stride = stepLength[id] * (age === 0 ? 0.84 : 1) * (id === 0 ? 1 : 0.8)
+  const stride = soloBamboo ? 0.304 : stepLength[id] * (age === 0 ? 0.84 : 1) * (id === 0 ? 1 : 0.8)
   const distance = Math.hypot(dx, dy)
   const phase = (distance * u) / (stride * sz)
   const beat = wrap(phase)

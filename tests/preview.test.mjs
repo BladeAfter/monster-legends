@@ -164,7 +164,10 @@ test('prévia · o habitat ignora retratos e rotas de outra idade mesmo com rede
   const { resident } = await import(pathToFileURL(outfile).href)
   const requested = []
   globalThis.Image = class {
-    complete = false
+    // A decoder can have metadata before a first drawable frame.
+    complete = true
+    naturalWidth = 256
+    naturalHeight = 255
     set src(path) {
       requested.push(path.split('?')[0])
     }

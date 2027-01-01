@@ -272,7 +272,7 @@ export class CareWorld {
         : walking
           ? img(poseKey(id, lv, step * 3))
           : pose(lv, index)
-      if (base.complete && base.naturalWidth) {
+      if (ready(base)) {
         const ratio = base.naturalWidth / base.naturalHeight
         const H = Math.max(1, Math.min(h * (0.465 + 0.024 * j), (w * 0.95) / ratio)) * (1 + 0.085 * energy)
         const W = Math.min(H * ratio, w * 0.89) * (1 + 0.02 * energy)
@@ -313,7 +313,7 @@ export class CareWorld {
             (touch ? 0.15 * Math.sin(dt * 10) : skill ? -0.11 : blink ? 0.054 : 0) +
             0.039 * look,
           eye = [landmarks[id][0][2 * j] / 100, landmarks[id][0][2 * j + 1] / 100]
-        const art = pic.complete && pic.naturalWidth ? pic : base
+        const art = ready(pic) ? pic : base
         const mesh =
           walking || flying ? null : model?.draw(art, t, nod, eye, look, winged(id), tint, id === 0)
         g.save()
