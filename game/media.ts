@@ -179,7 +179,17 @@ export function img(k: string) {
       trimImages()
     }
   }
+  // A missing compressed variant must not replace a walking creature with
+  // its portrait. Retry the same texture at original resolution once.
+  const original = variant(k, 4)
+  let retryOriginal = k.startsWith('pose0-') && original !== p
   a.onerror = () => {
+    if (cache.get(p) !== row) return
+    if (retryOriginal) {
+      retryOriginal = false
+      a.src = original
+      return
+    }
     setTimeout(() => {
       if (cache.get(p) === row && !ready(a)) remove(p)
     }, 3000)

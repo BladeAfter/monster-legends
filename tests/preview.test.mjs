@@ -3,12 +3,14 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { mkdtemp, readdir, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer } from 'node:net'
 import { request } from 'node:http'
 import { previewOptions } from '../scripts/preview.mjs'
+import { setTimeout as delay } from 'node:timers/promises'
+import { client } from '../scripts/client.mjs'
 
 test('prévia respeita a porta da CLI, o host explícito e o padrão local', () => {
   const local = previewOptions([], {})
@@ -62,14 +64,14 @@ test(
     const local = 'localhost:' + port
     const preview = 'id-preview--b28be382-6c47-4fef-a128-1a28d1a462f7.lovable.app'
     const island = '/api/island?id=aurora'
-    const call = (host, path = '/', origin, body) =>
+    const call = (host, path = '/', origin, body, method = 'GET') =>
       new Promise((resolve, reject) => {
         const req = request(
           {
             hostname: '127.0.0.1',
             port,
             path,
-            method: body ? 'POST' : 'GET',
+            method: body ? 'POST' : method,
             headers: { host, ...(origin && { origin }), ...(body && { 'content-type': 'application/json' }) },
           },
           (res) => {
@@ -78,7 +80,7 @@ test(
             res.on('data', (chunk) => {
               text += chunk
             })
-            res.on('end', () => resolve({ status: res.statusCode, text }))
+            res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text }))
           },
         )
         req.on('error', reject)
@@ -88,6 +90,12 @@ test(
       const response = await call(host)
       assert.equal(response.status, 200)
       assert.match(response.text, /Mythic Origins/)
+      const id = response.headers['x-preview-build']
+      assert.match(id, /^[a-f0-9]{16}$/)
+      assert.ok(response.text.includes('/game.js?v=' + id))
+      const head = await call(host, '/', undefined, undefined, 'HEAD')
+      assert.equal(head.headers['x-preview-build'], id)
+      assert.equal(head.text, '')
     }
     const chunks = await readdir(new URL('../dist/public/chunks/', import.meta.url))
     for (const path of [
@@ -107,3 +115,31 @@ test(
     assert.equal(JSON.parse((await call(local, island, 'http://' + local)).text).state.academy.language, 'ru')
   },
 )
+
+test('prévia recompila mudanças de pose sem reiniciar e preserva requisições em andamento', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'mythic-rebuild-'))
+  let live
+  t.after(async () => {
+    await live?.close()
+    await rm(root, { recursive: true, force: true })
+  })
+  await mkdir(join(root, 'app'))
+  const dependency = join(root, 'app/pose.ts')
+  await writeFile(dependency, "export const pose='m0-0'")
+  await writeFile(join(root, 'app/main.tsx'), "import { pose } from './pose';console.log(pose)")
+  await writeFile(join(root, 'app/index.html'), '<body><script src="/game.js"></script></body>')
+  live = await client(root, true)
+  const old = live.version
+  const js = (v) => Buffer.from(live.asset('/game.js', v)).toString()
+  assert.match(js(), /m0-0/)
+  assert.match(live.asset('/index.html').toString(), /checkBuild/)
+  await writeFile(dependency, "export const pose='pose0-0'")
+  for (let i = 0; i < 80 && old === live.version; i++) await delay(75)
+  assert.notEqual(live.version, old)
+  assert.match(js(), /pose0-0/)
+  assert.match(js(old), /m0-0/)
+  const release = await client(root)
+  const html = release.get('/index.html').toString()
+  assert.ok(html.includes('/game.js?v=' + live.version))
+  assert.doesNotMatch(html, /checkBuild|X-Preview-Build/)
+})

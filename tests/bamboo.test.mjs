@@ -66,3 +66,27 @@ test('Bamboo · quatro tempos, apoio estável nas curvas e movimento reduzido', 
     assert.ok(still(1).paws.every((p) => !p.lift && !p.tilt && !p.x))
   }
 })
+
+test('Bamboo · uma textura econômica ausente volta à mesma pose em resolução original', async (t) => {
+  const { quality } = await import('../game/quality.ts')
+  const { img, variant, trimImages } = await import('../game/media.ts')
+  const { delivery, textures } = quality
+  const original = globalThis.Image
+  t.after(() => {
+    trimImages(true)
+    Object.assign(quality, { delivery, textures })
+    if (original) globalThis.Image = original
+    else delete globalThis.Image
+  })
+  Object.assign(quality, { delivery: 0, textures: 0 })
+  globalThis.Image = class {}
+  for (const level of [1, 3, 6]) {
+    const key = residentArt(0, level)
+    const image = img(key)
+    assert.equal(image.src, variant(key, 0))
+    if (image.src !== variant(key, 4)) image.onerror()
+    assert.equal(image.src, variant(key, 4))
+    assert.equal(img(key), image)
+    assert.doesNotMatch(image.src, /\/art\/m0-/)
+  }
+})
