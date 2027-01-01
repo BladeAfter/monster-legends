@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Abra [a ilha](http://127.0.0.1:4174/), [a incubadora](http://127.0.0.1:4174/?incubadora=1), [o mercado](http://127.0.0.1:4174/?mercado=1) ou [a Academia](http://127.0.0.1:4174/?academia=1). A prévia recompila o cliente e recarrega a página quando recebe mudanças em `app/` e `game/`. Para mudanças no servidor ou na geração de texturas, reinicie o comando.
+Abra [a ilha](http://127.0.0.1:4174/), [o habitat do Bamboo](http://127.0.0.1:4174/?bamboo=1), [a incubadora](http://127.0.0.1:4174/?incubadora=1), [o mercado](http://127.0.0.1:4174/?mercado=1) ou [a Academia](http://127.0.0.1:4174/?academia=1). A prévia recompila o cliente e recarrega a página quando recebe mudanças em `app/` e `game/`. Para mudanças no servidor ou na geração de texturas, reinicie o comando.
 
 A prévia local aceita `localhost` e `127.0.0.1`. Para reproduzir o ambiente do Lovable, execute `npm run dev -- --port 8080`. Nessa porta o servidor escuta em `0.0.0.0` para receber a conexão do proxy. Nas outras portas ele usa `127.0.0.1` por padrão. Os argumentos `--host` e `--port` têm prioridade sobre as variáveis `HOST` e `PORT`. Use `--host 127.0.0.1` para limitar o acesso ao próprio computador mesmo na porta 8080.
 
