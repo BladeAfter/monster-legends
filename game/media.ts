@@ -160,7 +160,11 @@ watch(() => {
     trimImages(true)
   }
 })
-export const ready = (a: HTMLImageElement) => a.complete && a.naturalWidth > 0 && a.naturalHeight > 0
+// Some decoders expose dimensions and complete before the pixels can be
+// drawn. Caching a rig in that interval would keep its body and paws blank.
+const loading = new WeakSet<HTMLImageElement>()
+export const ready = (a: HTMLImageElement) =>
+  !loading.has(a) && a.complete && a.naturalWidth > 0 && a.naturalHeight > 0
 export function img(k: string) {
   const p = url(k),
     old = cache.get(p)
@@ -172,7 +176,9 @@ export function img(k: string) {
     row = { image: a, when: performance.now(), bytes: 0 }
   cache.set(p, row)
   a.decoding = 'async'
+  loading.add(a)
   a.onload = () => {
+    loading.delete(a)
     if (cache.get(p) === row) {
       row.bytes = a.naturalWidth * a.naturalHeight * 4
       stats.decoded += row.bytes
@@ -202,6 +208,7 @@ export async function prepare(k: string) {
     const a = img(k)
     try {
       await a.decode()
+      loading.delete(a)
       return
     } catch {
       if (ready(a)) return

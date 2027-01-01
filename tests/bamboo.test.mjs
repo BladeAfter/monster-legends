@@ -69,7 +69,7 @@ test('Bamboo · quatro tempos, apoio estável nas curvas e movimento reduzido', 
 
 test('Bamboo · uma textura econômica ausente volta à mesma pose em resolução original', async (t) => {
   const { quality } = await import('../game/quality.ts')
-  const { img, variant, trimImages } = await import('../game/media.ts')
+  const { img, variant, trimImages, ready } = await import('../game/media.ts')
   const { delivery, textures } = quality
   const original = globalThis.Image
   t.after(() => {
@@ -79,14 +79,48 @@ test('Bamboo · uma textura econômica ausente volta à mesma pose em resoluçã
     else delete globalThis.Image
   })
   Object.assign(quality, { delivery: 0, textures: 0 })
-  globalThis.Image = class {}
+  globalThis.Image = class {
+    complete = true
+    naturalWidth = 256
+    naturalHeight = 255
+  }
   for (const level of [1, 3, 6]) {
     const key = residentArt(0, level)
     const image = img(key)
     assert.equal(image.src, variant(key, 0))
+    assert.equal(ready(image), false)
     if (image.src !== variant(key, 4)) image.onerror()
     assert.equal(image.src, variant(key, 4))
+    assert.equal(ready(image), false)
+    image.onload()
+    assert.equal(ready(image), true)
     assert.equal(img(key), image)
     assert.doesNotMatch(image.src, /\/art\/m0-/)
+  }
+})
+
+test('Bamboo · o ciclo das patas permanece legível a 15 FPS sem arrastar os pés', () => {
+  for (const level of [1, 3, 6]) {
+    for (const side of [4, 5, 6]) {
+      let last,
+        fastest = 0
+      const raised = new Set()
+      for (let frame = 0; frame < 15 * 32; frame++) {
+        const p = roam(0, level, side, 0, 1, frame / 15, 0)
+        if (last?.walk === 1 && p.walk === 1) {
+          const cycles = (1 + p.beat - last.beat) % 1
+          fastest = Math.max(fastest, cycles * 15)
+          p.paws.forEach((paw, i) => {
+            if (paw.lift > 0.035) raised.add(i)
+            if (!paw.planted || !last.paws[i].planted) return
+            const toe = (r) => r.x + r.face * r.sz * r.paws[i].x
+            assert.ok(Math.abs(toe(last) - toe(p)) < 1e-6)
+          })
+        }
+        last = p
+      }
+      assert.ok(fastest > 1 && fastest <= 2.5, String(fastest))
+      assert.equal(raised.size, 4)
+    }
   }
 })
