@@ -350,6 +350,16 @@ export default function Page() {
     if (!s || !canvas.current) return
     const o = new Scene(canvas.current, model())
     engine.current = o
+    // Deep link to the player's actual habitat. No test pets or progress changes.
+    if (new URLSearchParams(location.search).has('bamboo') && !s.fight) {
+      const pet = s.animals.find((a) => a.species === 0 && a.home && a.id !== s.trip?.id)
+      const home = pet && s.buildings.find((b) => b.id === pet.home)
+      if (home) {
+        const z = Math.min(5.2, o.w / (size[home.kind] * 29), o.h / 130)
+        const p = center(home)
+        o.focus({ x: p.x, y: p.y - 14 }, Math.max(o.normal(), z))
+      }
+    }
     return () => {
       o.dispose()
       engine.current = null

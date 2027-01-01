@@ -1,10 +1,10 @@
 import { quality } from './quality'
 import { particles, countObject } from './clock'
 import { glow, img, shadow, ready } from './care'
-import { roam } from './motion'
+import { residentArt, type roam } from './motion'
 import { drawSkeleton } from './gait'
 import { drawBamboo } from './bamboo'
-import { colors, elements, sprite, stage } from './lore'
+import { colors, elements, stage } from './lore'
 import type { Pet, Pos } from './island'
 
 type Walk = ReturnType<typeof roam>
@@ -25,10 +25,10 @@ export function resident(g: CanvasRenderingContext2D, a: Pet, origin: Pos, r: Wa
     x = origin.x + r.x,
     ground = origin.y + r.y,
     y = ground - r.jump
-  const w = r.sz,
-    pose = img(r.pose)
-  // Never try to fit the standing rig to a portrait during a slow download.
-  const base = ready(pose) ? pose : img(sprite(id, a.level))
+  // A cached route can outlive a growth transition. Resolve the texture
+  // against the current creature, never the pose from a previous frame.
+  const w = r.sz
+  const base = img(residentArt(id, a.level))
   if (!ready(base)) return
 
   const h = (w * base.naturalHeight) / base.naturalWidth
@@ -41,7 +41,7 @@ export function resident(g: CanvasRenderingContext2D, a: Pet, origin: Pos, r: Wa
   g.translate(x, y)
   g.scale(r.face * (1 - r.turning * 0.18), 1)
   countObject()
-  if (still || !quality.creatures || base !== pose) g.drawImage(base, -w / 2, -h, w, h)
+  if (id !== 0 && (still || !quality.creatures)) g.drawImage(base, -w / 2, -h, w, h)
   else {
     g.save()
     g.scale(w / 100, w / 100)

@@ -4,10 +4,15 @@ import { particles } from './clock'
 import { glow, img, prepare, rand, ready } from './care'
 import { type Island, type Pos } from './island'
 
+import { residentArt } from './motion'
 import { ground, terrain } from './landscape'
 
 export async function loadIsland(s: Island) {
-  // Decorations, buildings and creatures are requested only by visible scene bins.
+  // Warm Bamboo's standing art alongside the terrain, without delaying
+  // entry if a creature texture is temporarily unavailable.
+  for (const pet of s.animals) {
+    if (pet.species === 0 && pet.home && pet.id !== s.trip?.id) img(residentArt(0, pet.level))
+  }
   const keys = new Set(['isle', 'sky'])
   await Promise.all([...keys].map(prepare))
 }

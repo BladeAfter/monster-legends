@@ -380,8 +380,7 @@ export function Arena({
           dragon && quality.creatures
             ? Math.max(moving, beat % 9 < 3.35 ? Math.sin((Math.PI * (beat % 9)) / 3.35) : 0)
             : 0
-        const anim = img(residentArt(p.species, p.level))
-        const a = ready(anim) ? anim : img(sprite(p.species, p.level))
+        const a = img(residentArt(p.species, p.level))
         g.save()
         g.translate(x, y)
         if (i >= 3) g.scale(-1, 1)

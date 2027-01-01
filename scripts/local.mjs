@@ -4,9 +4,12 @@ import { createHmac, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { database } from './sqlite.mjs'
 import { allowedPreview, previewOptions } from './preview.mjs'
+import { fileURLToPath } from 'node:url'
+import { client } from './client.mjs'
 import worker from '../dist/worker.mjs'
 
 const preview = previewOptions()
+const live = await client(fileURLToPath(new URL('../', import.meta.url)), true)
 const { host, port } = preview
 const origin = 'http://127.0.0.1:' + port
 const token = randomUUID()
@@ -69,7 +72,12 @@ createServer(async (req, res) => {
       )
     )
       return fail(404)
-    const data = await readFile(new URL('../dist/public' + path, import.meta.url))
+    const data =
+      path.startsWith('/art/') || path === '/mythic-cache.js'
+        ? await readFile(new URL('../public' + path, import.meta.url))
+        : live.asset(path, url.searchParams.get('v'))
+    if (!data) return fail(404)
+    if (path === '/index.html') res.setHeader('X-Preview-Build', live.version)
     res.writeHead(200, { 'Content-Type': mime[path.split('.').pop()], 'Cache-Control': 'no-store' })
     res.end(data)
   } catch (e) {

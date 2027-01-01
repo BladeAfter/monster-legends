@@ -92,11 +92,13 @@ export function Actor({
     const fixed = still || !quality.creatures
     const cv = ref.current!,
       g = cv.getContext('2d')!,
-      a = img(move ? residentArt(i, l) : sprite(i, l))
+      key = move ? residentArt(i, l) : sprite(i, l)
     let frame = 0
     const render = (ms: number) => {
       frame = later(render)
-      if (document.hidden || !ready(a)) return
+      if (document.hidden) return
+      const a = img(key)
+      if (!ready(a)) return
       const t = ms / 1000
       const r = anchor(roam(i, l, 6, 0, 1, t, 1, fixed, quality.play))
       const w = Math.min(416, (336 * a.naturalWidth) / a.naturalHeight)
