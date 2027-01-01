@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { spawn } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,6 +11,7 @@ import { request } from 'node:http'
 import { previewOptions } from '../scripts/preview.mjs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { client } from '../scripts/client.mjs'
+import { build } from 'esbuild'
 
 test('prévia respeita a porta da CLI, o host explícito e o padrão local', () => {
   const local = previewOptions([], {})
@@ -142,4 +143,44 @@ test('prévia recompila mudanças de pose sem reiniciar e preserva requisições
   const html = release.get('/index.html').toString()
   assert.ok(html.includes('/game.js?v=' + live.version))
   assert.doesNotMatch(html, /checkBuild|X-Preview-Build/)
+})
+
+test('prévia · o habitat ignora retratos e rotas de outra idade mesmo com rede lenta', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'mythic-pasture-'))
+  const outfile = join(dir, 'pasture.mjs')
+  const original = globalThis.Image
+  t.after(async () => {
+    if (original) globalThis.Image = original
+    else delete globalThis.Image
+    await rm(dir, { recursive: true, force: true })
+  })
+  // Bundle the actual scene entry just as the preview resolves its TS imports.
+  await build({
+    entryPoints: ['game/pasture.ts'],
+    bundle: true,
+    format: 'esm',
+    outfile,
+  })
+  const { resident } = await import(pathToFileURL(outfile).href)
+  const requested = []
+  globalThis.Image = class {
+    complete = false
+    set src(path) {
+      requested.push(path.split('?')[0])
+    }
+  }
+  for (const [level, pose] of [
+    [1, 'm0-0'],
+    [3, 'pose0-0'],
+    [6, 'pose0-3'],
+  ]) {
+    const route = { x: 0, y: 0, jump: 0, sz: 31, pose }
+    // Still downloading. No creature should be painted or selectable yet.
+    const result = resident({}, { species: 0, level }, { x: 0, y: 0 }, route, false)
+    assert.equal(result, undefined)
+  }
+  assert.deepEqual(
+    requested.map((path) => path.replace(/\.q\d+\./, '.')),
+    ['/art/pose0-0.webp', '/art/pose0-3.webp', '/art/pose0-6.webp'],
+  )
 })
