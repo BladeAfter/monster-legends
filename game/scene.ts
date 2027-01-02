@@ -4,7 +4,7 @@ import { later, cancel, particles, countObject } from './clock'
 import { phase, type Plot } from './architect'
 import { sector, sectors } from './island'
 import { crops, secs } from './lore'
-import { roam } from './motion'
+import { residentArt, residentSlot, roam } from './motion'
 import { resident } from './pasture'
 import {
   grid,
@@ -166,7 +166,7 @@ export class Scene {
       rocks: Pos[] = []
     let revision = -1
     const groups = new Map<string, Island['animals']>()
-    const routes = new Map<string, { time: number; path: ReturnType<typeof roam> }>()
+    const routes = new Map<string, { time: number; fixed: boolean; path: ReturnType<typeof roam> }>()
     const bins = new Map<number, typeof decor>()
     const queue: { y: number; paint: () => void }[] = []
     const fingers = new Map<number, Pos>()
@@ -724,38 +724,42 @@ export class Scene {
         if (kind < 3) {
           if (!visible(p, ww * 0.65)) return
           const group = groups.get(real.id) ?? []
-          const residents =
-            group.length > 3
-              ? Array.from({ length: 3 }, (_, i) => group[(Math.floor(t / 24) + i) % group.length])
-              : group
-          residents.forEach((a, i) => {
-            const fixed = m.still || !quality.creatures
-            const far = ww * z < 180 - quality.distance * 27
+          const fixed = m.still || !quality.creatures
+          const far = ww * z < 180 - quality.distance * 27
+          const count = Math.min(3, group.length)
+          const seed = rand(p.x + p.y) * 19
+          for (let i = 0; i < count; i++) {
+            const { index, opacity } = residentSlot(group.length, i, fixed ? 0 : t)
+            const a = group[index]
+            if (!fixed && group.length > 3 && t % 24 >= 22) {
+              const next = residentSlot(group.length, i, t + 2).index
+              if (index !== next) img(residentArt(group[next].species, group[next].level))
+            }
+            if (!opacity) continue
             let last = routes.get(a.id)
-            if (!last || (!fixed && time - last.time >= (far || quality.creatures === 1 ? 60 : 0))) {
+            if (
+              !last ||
+              last.fixed !== fixed ||
+              (!fixed && time - last.time >= (far || quality.creatures === 1 ? 60 : 0))
+            ) {
               last = {
                 time,
-                path: roam(
-                  a.species,
-                  a.level,
-                  n,
-                  i,
-                  residents.length,
-                  t,
-                  rand(p.x + p.y) * 19,
-                  fixed,
-                  quality.play && !far,
-                ),
+                fixed,
+                path: roam(a.species, a.level, n, i, count, t, seed, fixed, quality.play && !far),
               }
               routes.set(a.id, last)
             }
             const path = last.path
-            if (!visible({ x: p.x + path.x, y: p.y + path.y }, path.sz * 1.6)) return
+            if (!visible({ x: p.x + path.x, y: p.y + path.y }, path.sz * 1.6)) continue
             place(p.y + path.y, () => {
+              const alpha = g.globalAlpha
+              if (opacity < 1) g.globalAlpha *= opacity
               const pos = resident(g, a, p, path, fixed)
-              if (pos) pets.push({ pos: this.screen(pos), r: Math.max(14, path.sz * 0.47 * z), id: a.id })
+              if (opacity < 1) g.globalAlpha = alpha
+              if (pos && opacity >= 0.5)
+                pets.push({ pos: this.screen(pos), r: Math.max(14, path.sz * 0.47 * z), id: a.id })
             })
-          })
+          }
         }
       }
       const paths = new Set(
