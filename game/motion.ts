@@ -82,6 +82,119 @@ export function pawCycle(phase: number, stride: number, lift: number, weight: nu
   }
 }
 
+// The three visible positions are independent. A fourth or fifth resident
+// takes one position at a time; the two neighbours keep their routes.
+export function residentSlot(total: number, slot: number, seconds: number) {
+  if (total <= 3) return { index: slot, opacity: 1 }
+  const turn = Math.floor(seconds / 24)
+  const advance = Math.floor((turn + 2 - slot) / 3)
+  const index = (slot + 3 * advance) % total
+  const elapsed = seconds - turn * 24
+  if (turn > 0 && (turn - 1) % 3 === slot) return { index, opacity: smooth(elapsed / 0.4) }
+  if (turn % 3 === slot) return { index, opacity: smooth((24 - elapsed) / 0.4) }
+  return { index, opacity: 1 }
+}
+
+function soloRoute(id: number, local: number, seed: number, len: number, still: boolean, extras: boolean) {
+  const time = local % 24
+  const stops = [0, 5.4, 11.55, 16.7, 24]
+  const leg = time < stops[1] ? 0 : time < stops[2] ? 1 : time < stops[3] ? 2 : 3
+  const duration = [4.16, 4.48, 3.7, 4.32][leg]
+  const p = (time - stops[leg]) / duration
+  const flip = wrap(seed * 0.71) > 0.5 ? -1 : 1
+  const sign = (leg % 2 === 0 ? 1 : -1) * flip
+  const anchors = [-1, 0.94, -0.58, 0.67, -1]
+  const z = id === 0 ? [0.066, 0.056, 0.103, 0.034, 0.066] : [0.02, 0.045, 0.104, -0.019, 0.02]
+  const span = id === 0 ? 0.218 : 0.24
+  const curves = id === 0 ? [0.022, -0.016, 0.021, 0.026] : [0.044, -0.046, -0.027, 0.048]
+  const pause = stops[leg + 1] - time
+  return {
+    x0: flip * anchors[leg] * span * len,
+    y0: z[leg] * len,
+    dx: flip * (anchors[leg + 1] - anchors[leg]) * span * len,
+    dy: (z[leg + 1] - z[leg]) * len,
+    bend: curves[leg] * len,
+    p,
+    turning: still ? 0 : range(pause, 0, 0.5, 0.25),
+    face: still ? 1 : pause < 0.25 ? -sign : sign,
+    sleep: still ? 0 : range(time, 21.2, 23.4, 0.54),
+    play: extras && !still ? range(time, 9.9, 11.26, 0.34) : 0,
+    sniff: still ? 0 : range(time, 4.09, 5.13, 0.43),
+    social: 0,
+    flightLeg: leg === 1,
+  }
+}
+
+// Waypoints are in habitat widths. Two residents approach one another;
+// in a trio the centre resident greets the left and right in turn.
+// All legs end in a stationary interval for looking, playing or turning.
+const pair = [
+  [-0.127, 0.069],
+  [-0.234, 0.041],
+  [-0.139, 0.047],
+  [-0.216, 0.064],
+]
+const flank = [
+  [-0.203, 0.034],
+  [-0.255, 0.049],
+  [-0.226, 0.025],
+  [-0.255, 0.049],
+]
+const middle = [
+  [0.014, 0.118],
+  [-0.036, 0.096],
+  [-0.014, 0.118],
+  [0.036, 0.096],
+]
+function sharedRoute(
+  id: number,
+  i: number,
+  count: number,
+  t: number,
+  seed: number,
+  len: number,
+  still: boolean,
+  extras: boolean,
+) {
+  const centre = count === 3 && i === 1
+  const right = i === count - 1
+  const waypoints = count === 2 ? pair : centre ? middle : flank
+  const period = 5.5
+  const clock = still ? 0 : (t + seed) % (period * 4)
+  const leg = Math.floor(clock / period)
+  const elapsed = clock - leg * period
+  const k = (leg + (right && count === 3 ? 2 : 0)) % 4
+  const [sx, sy] = waypoints[k],
+    [ex, ey] = waypoints[(k + 1) % 4]
+  const mirror = right ? -1 : 1
+  const dx = (ex - sx) * mirror * len
+  const dy = (ey - sy) * len
+  // On the outward pass the flank steps back first. On the return the
+  // middle moves first. Even residents of different speeds keep clearance.
+  const inward = leg % 2 === 1
+  const delay = count === 2 ? (i === leg % 2 ? 0 : 0.62) : centre === inward ? 0 : 1.6
+  const duration = (count === 2 ? 2.66 : 1.74) / Math.max(0.87, Math.min(pace[id], 1.18))
+  const p = (elapsed - delay) / duration
+  const turn = !centre || !inward
+  const face = Math.sign(dx)
+  const greeting = inward && (count === 2 || centre || k === 3)
+  return {
+    x0: sx * mirror * len,
+    y0: sy * len,
+    dx,
+    dy,
+    p,
+    bend: (count === 2 ? (right ? 0.019 : -0.014) : centre ? 0.009 : 0.007) * len,
+    turning: !still && turn ? range(elapsed, 4.94, period, 0.28) : 0,
+    face: still ? mirror : turn && elapsed > period - 0.28 ? -face : face,
+    social: !still && extras && greeting ? range(elapsed, 3.75, 4.95, 0.29) : 0,
+    sleep: !still && !inward && (i + leg / 2) % 2 === 0 ? range(elapsed, 3.78, 4.94, 0.36) : 0,
+    sniff: !still && !greeting && inward ? range(elapsed, 3.75, 4.94, 0.35) : 0,
+    play: !still && extras && !inward && (i + leg / 2) % 2 === 1 ? range(elapsed, 3.78, 4.94, 0.32) : 0,
+    flightLeg: leg === 1,
+  }
+}
+
 export function roam(
   id: number,
   level: number,
@@ -97,50 +210,25 @@ export function roam(
     age = stage(level),
     sz = companionWidth(n, level),
     len = n * 40
-  const lane = i - (count - 1) / 2
   // Keep at least six samples per full paw cycle at 15 FPS on the longest
   // crossing. Slow the cub's travel as well as the feet so contact stays fixed.
   const soloBamboo = id === 0 && count === 1
   const tempo = pace[id] * (age === 0 ? (soloBamboo ? 0.86 : 1.07) : 1)
   const local = still ? 0 : t * tempo + wrap(seed * 0.371 + id * 0.292 + i * 0.371) * 24
-  const time = local % 24
-  // Four separate legs with a pause to look, forage, stretch or rest.
-  const stops = [0, 5.4, 11.55, 16.7, 24]
-  const leg = time < stops[1] ? 0 : time < stops[2] ? 1 : time < stops[3] ? 2 : 3
-  const duration = [4.16, 4.48, 3.7, 4.32][leg]
-  const p = (time - stops[leg]) / duration,
-    u = advance(p)
-  const flip = wrap(seed * 0.71 + i * 0.63) > 0.5 ? -1 : 1
-  const sign = (leg % 2 === 0 ? 1 : -1) * flip
-  const anchors = [-1, 0.94, -0.58, 0.67, -1]
-  // Pass in front of the log and leave space for the lantern at the turn.
-  const z = soloBamboo ? [0.066, 0.056, 0.103, 0.034, 0.066] : [0.02, 0.045, 0.104, -0.019, 0.02]
-  const span = soloBamboo ? 0.218 : count === 1 ? 0.24 : count === 2 ? 0.108 : 0.063
-  const offset = lane * (count === 2 ? 0.324 : 0.222)
-  const dx = (anchors[leg + 1] - anchors[leg]) * span * len
-  const dy = (z[leg + 1] - z[leg]) * len * (count === 1 ? 1 : 0.58)
-  const curves = soloBamboo ? [0.022, -0.016, 0.021, 0.026] : [0.044, -0.046, -0.027, 0.048]
-  const bend = curves[leg] * len * (count === 1 ? 1 : 0.55)
-  const arc = 4 * u * (1 - u) * bend
-  const social = !extras || still || count === 1 ? 0 : range((t + seed) % 18, 13, 17.5, 1.35)
-  const path = anchors[leg] * span * len + dx * u
-  const x = len * offset + (still ? 0 : flip * path * (1 - social))
-  const band = count === 1 ? 0 : count === 2 ? (i === 0 ? -0.01 : 0.046) : i === 1 ? 0.07 : -0.037
+  const { x0, y0, dx, dy, bend, p, turning, face, sleep, play, sniff, social, flightLeg } =
+    count === 1
+      ? soloRoute(id, local, seed, len, still, extras)
+      : sharedRoute(id, i, count, t, seed, len, still, extras)
+  const u = advance(p)
+  const x = still && count === 1 ? 0 : x0 + dx * u
   const edge = 10.4 * (n - (Math.abs(x) + sz * 0.5) / 21.4) * 0.9
-  const deep = still ? 0 : len * z[leg] * (count === 1 ? 1 : 0.58) + dy * u + arc
-  const y = Math.max(-edge, Math.min(edge, len * band + deep * (1 - social) + len * 0.036 * social))
-  const pause = stops[leg + 1] - time
-  const turning = still ? 0 : range(pause, 0, 0.5, 0.25)
-  const face = still ? 1 : social > 0.5 ? (lane > 0 ? -1 : 1) : pause < 0.25 ? -sign : sign
-  const sleep = still ? 0 : range(time, 21.2, 23.4, 0.54) * (1 - social)
-  const play = !extras || still ? 0 : range(time, 9.9, 11.26, 0.34) * (1 - social)
-  const sniff = still ? 0 : range(time, 4.09, 5.13, 0.43)
-  const flightLeg = winged(id) && leg === 1
-  const flight = !still && flightLeg && p > 0 && p < 1 && social < 0.99
+  const deep = still && count === 1 ? 0 : y0 + dy * u + 4 * u * (1 - u) * bend
+  const y = Math.max(-edge, Math.min(edge, deep))
+  const flight = !still && winged(id) && flightLeg && p > 0 && p < 1
   const lift = flight ? range(p, 0, 1, 0.27) * (1 - social) : 0
   const wing = wrap(local * (id === 2 ? 1.38 : id === 9 ? 1.64 : 1.78))
   const jump = sz * lift * ((id === 9 ? 0.69 : 0.55) - 0.035 * Math.cos(tau * wing))
-  const walk = still ? 0 : range(p, 0, 1, 0.115) * (1 - lift) * (1 - social)
+  const walk = still ? 0 : range(p, 0, 1, 0.115) * (1 - lift)
   const stride = soloBamboo ? 0.304 : stepLength[id] * (age === 0 ? 0.84 : 1) * (id === 0 ? 1 : 0.8)
   const distance = Math.hypot(dx, dy)
   const phase = (distance * u) / (stride * sz)
